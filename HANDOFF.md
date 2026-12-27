@@ -467,13 +467,16 @@ eb2469d fix: bottom player controls were under the system navigation bar on 3-bu
   Full screen; bars hidden; long 23-sentence chapter auto-follow + scroll; tap-to-jump; pause/play;
   next/prev sentence; A-/A+; prev chapter; X and system back both return to book page with bars and
   ListenBar restored and listening still running. Test book `longread` + pushed TXT removed afterwards.
-- Tablet beta install now carries this build (still reports v1.2.0-beta6 / versionCode 10; version
-  bump + beta release left for the owner). No release/tag created. `:app:assembleBeta` built at
-  `app/build/outputs/apk/beta/app-beta.apk`.
+- **Released as v1.2.1-beta7 (2026-12-26)** after the owner asked to update the GitHub beta for testers:
+  versionCode 10 -> 11, versionName 1.2.0 -> 1.2.1, beta suffix -beta6 -> -beta7; annotated tag
+  `v1.2.1-beta7`; GitHub pre-release "NightForge FAST v1.2.1-beta7 (test build)" with asset
+  `NightForge-FAST-v1.2.1-beta7.apk` (57,351,711 B, sha256 b9549656…83ff3, matches local build);
+  `RELEASE_NOTES-BETA.md` rewritten for beta7; README beta row updated. Stable v1.2.0 stays the
+  latest stable release (untouched). Tablet beta package installed with 1.2.1-beta7 (versionCode 11).
 - Note: `adb` PIN for tablet was needed to unlock; do not record it in repo docs.
 
 ### v1.2.1-beta7 published (2026-12-26)
 - Bumped versionCode 10 -> 11, versionName 1.2.0 -> 1.2.1, beta suffix -beta6 -> -beta7.
-- Built signed beta APK, copied to `NightForge-FAST-v1.2.1-beta7.apk`, annotated tag `v1.2.1-beta7`.
-- GitHub pre-release `NightForge FAST v1.2.1-beta7 (test build)` with notes from `RELEASE_NOTES-BETA.md` and asset uploaded.
-- Beta package on tablet updated to 1.2.1-beta7 (stable v1.2.0 untouched).
+- Built signed beta APK, copied to `NightForge-FAST-v1.2.1-beta7.apk` (sha256 b95496562d387faf84225a95b4697453ceb3064a25764838b3321b3e82583ff3), annotated tag `v1.2.1-beta7` pushed.
+- GitHub pre-release `NightForge FAST v1.2.1-beta7 (test build)` created with notes from `RELEASE_NOTES-BETA.md`; asset `NightForge-FAST-v1.2.1-beta7.apk` uploaded (release id 499139508; download URL HTTP 200, content-length 57351711, API digest matches).
+- Beta package on tablet updated to 1.2.1-beta7 (versionCode 11); stable v1.2.0 untouched & still `releases/latest`.
