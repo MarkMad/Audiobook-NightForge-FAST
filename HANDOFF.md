@@ -423,6 +423,7 @@ Two threads is the sweet spot on both; the default setting is 2.
 ## 10. Version history (git log)
 
 ```
+v1.2.1: stable promotion of beta7 (full-screen read-along); assembleRelease -> NightForge-FAST-v1.2.1.apk; tag v1.2.1; latest release
 v1.2.1-beta7: full-screen read-along (feature commit db3fcb5); versionCode 11, versionName 1.2.1; beta pre-release asset NightForge-FAST-v1.2.1-beta7.apk
 v1.2.0: stable promotion of beta6 (assembleRelease -> NightForge-FAST-v1.2.0.apk);
  Markdown import copy; release notes rewritten; README Stable v1.2.0
@@ -480,3 +481,11 @@ eb2469d fix: bottom player controls were under the system navigation bar on 3-bu
 - Built signed beta APK, copied to `NightForge-FAST-v1.2.1-beta7.apk` (sha256 b95496562d387faf84225a95b4697453ceb3064a25764838b3321b3e82583ff3), annotated tag `v1.2.1-beta7` pushed.
 - GitHub pre-release `NightForge FAST v1.2.1-beta7 (test build)` created with notes from `RELEASE_NOTES-BETA.md`; asset `NightForge-FAST-v1.2.1-beta7.apk` uploaded (release id 499139508; download URL HTTP 200, content-length 57351711, API digest matches).
 - Beta package on tablet updated to 1.2.1-beta7 (versionCode 11); stable v1.2.0 untouched & still `releases/latest`.
+
+### v1.2.1 stable promoted (2026-12-26)
+- Owner: "tests good please merge into stable". `RELEASE_NOTES.md` rewritten for v1.2.1 (full-screen
+  read-along + rolled-up v1.2.0 notes); README download table now Stable v1.2.1 + Beta beta7.
+- Built `:app:assembleRelease` (versionCode 11, versionName 1.2.1, release package
+  `com.forge.nightforgefast`), copied to `NightForge-FAST-v1.2.1.apk`; tag `v1.2.1`; GitHub release
+  "NightForge FAST v1.2.1" (not pre-release, latest) with asset uploaded; installed over stable v1.2.0
+  on the tablet (library/positions kept). Beta `v1.2.1-beta7` remains available for testers.
