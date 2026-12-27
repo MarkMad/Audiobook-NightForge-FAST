@@ -55,7 +55,11 @@ removed without touching the stable app or its library.
    the destination and every export confirms the exact path.
 5. Or **listen live** without forging: the book is synthesized sentence by sentence
    while it plays, with skip controls and a saved position per book that survives
-   app restarts.
+   app restarts. Toggle **Read along** on the book page to follow the chapter text,
+   or **Full screen** for an immersive reader: the text fills the display (system
+   bars hidden, screen stays awake), the current sentence is highlighted and
+   followed automatically, tap any sentence to jump playback there, A−/A+ text
+   sizes, and compact playback controls stay at the bottom.
 6. **Sentence-start pitch easing**: the model is called per sentence, so
    every sentence restarts with a small rising inflection; the first 160 ms of
    each sentence can be lowered by 0-3 semitones (default 1.5) and slide back to

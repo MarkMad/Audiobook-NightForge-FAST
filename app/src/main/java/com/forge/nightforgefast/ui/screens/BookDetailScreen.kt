@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -69,7 +71,11 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
-fun BookDetailScreen(bookId: String?, onBackRequest: () -> Unit = {}) {
+fun BookDetailScreen(
+    bookId: String?,
+    onBackRequest: () -> Unit = {},
+    onOpenReadAlong: (String) -> Unit = {},
+) {
     // Registered inside the destination so it sits above NavHost's own back
     // handling: system back then asks the same "are you sure?" as the visible
     // arrow instead of popping straight to the library.
@@ -302,12 +308,29 @@ fun BookDetailScreen(bookId: String?, onBackRequest: () -> Unit = {}) {
                         // Read-along: the chapter text, following the sentence
                         // that is actually being heard (tap a line to jump).
                         var readAlong by rememberSaveable { mutableStateOf(false) }
-                        TextButton(onClick = { readAlong = !readAlong }) {
-                            Text(
-                                stringResource(
-                                    if (readAlong) R.string.listen_hide_text else R.string.listen_read_along
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TextButton(onClick = { readAlong = !readAlong }) {
+                                Text(
+                                    stringResource(
+                                        if (readAlong) R.string.listen_hide_text else R.string.listen_read_along
+                                    )
                                 )
-                            )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            // Full-screen read-along: the chapter text takes the
+                            // whole display while listening continues.
+                            TextButton(onClick = { onOpenReadAlong(book.id) }) {
+                                Icon(
+                                    Icons.Filled.Fullscreen,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.listen_full_screen))
+                            }
                         }
                         if (readAlong) {
                             val chapterText = book.chapters.getOrNull(listenUi.chapterIndex)?.text.orEmpty()

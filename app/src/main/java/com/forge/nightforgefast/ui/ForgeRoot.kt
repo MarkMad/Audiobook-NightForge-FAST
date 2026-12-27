@@ -32,6 +32,7 @@ import com.forge.nightforgefast.R
 import com.forge.nightforgefast.di.LocalAppContainer
 import com.forge.nightforgefast.ui.screens.BookDetailScreen
 import com.forge.nightforgefast.ui.screens.LibraryScreen
+import com.forge.nightforgefast.ui.screens.ReadAlongScreen
 import com.forge.nightforgefast.ui.screens.SettingsScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -44,6 +45,8 @@ fun ForgeRoot() {
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val onBookScreen = route?.startsWith("book/") == true
+    // Full-screen read-along is its own destination without app chrome.
+    val onReadAlong = route?.startsWith("readalong/") == true
     var askBeforeLeaving by remember { mutableStateOf(false) }
 
     // The book page gets a visible Back arrow in the top bar, and the system
@@ -69,7 +72,7 @@ fun ForgeRoot() {
     }
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (!onReadAlong) TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 navigationIcon = {
                     if (route != null && route != "library") {
@@ -97,21 +100,24 @@ fun ForgeRoot() {
             )
         },
         bottomBar = {
-            if (listenUi.visible) {
-                ListenBar(
-                    ui = listenUi,
-                    onToggle = { container.realtime.toggle() },
-                    onStop = { container.realtime.stop() },
-                )
-            } else if (playerUi.visible) {
-                MiniPlayer(playerUi)
+            if (!onReadAlong) {
+                if (listenUi.visible) {
+                    ListenBar(
+                        ui = listenUi,
+                        onToggle = { container.realtime.toggle() },
+                        onStop = { container.realtime.stop() },
+                    )
+                } else if (playerUi.visible) {
+                    MiniPlayer(playerUi)
+                }
             }
         },
     ) { padding ->
         NavHost(
             navController = nav,
             startDestination = "library",
-            modifier = Modifier.padding(padding),
+            // Full-screen read-along draws edge to edge without Scaffold insets.
+            modifier = if (onReadAlong) Modifier else Modifier.padding(padding),
         ) {
             composable("library") {
                 LibraryScreen(onOpenBook = { id -> nav.navigate("book/$id") })
@@ -123,6 +129,16 @@ fun ForgeRoot() {
                 BookDetailScreen(
                     bookId = entry.arguments?.getString("bookId"),
                     onBackRequest = { askBeforeLeaving = true },
+                    onOpenReadAlong = { id -> nav.navigate("readalong/$id") },
+                )
+            }
+            composable(
+                route = "readalong/{bookId}",
+                arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+            ) { entry ->
+                ReadAlongScreen(
+                    bookId = entry.arguments?.getString("bookId"),
+                    onClose = { nav.popBackStack() },
                 )
             }
             composable("settings") { SettingsScreen() }

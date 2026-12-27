@@ -443,3 +443,30 @@ eb2469d fix: bottom player controls were under the system navigation bar on 3-bu
 (cb1fd40..885c71a: v1.0.0 rename, prosody pause port, 8 voices + language picker,
  v1.1.1 nav-bar fix, GitHub publishing, release prep)
 ```
+
+
+## 11. 2026-12-26 — full-screen read-along (for Reddit request)
+
+- Request (r/tts comment on the launch post): "Can I get the text on full screen by any chance?"
+  after the inline Read-along toggle.
+- Added `ui/screens/ReadAlongScreen.kt` + `ui/ReadAlongLayout.kt` (font-step & centring helpers):
+  dedicated full-screen destination `readalong/{bookId}` opened from a **Full screen** button next
+  to Read along on the book page while listening.
+  - Immersive: status/navigation bars hidden via `WindowInsetsControllerCompat`
+    (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`), restored on dispose; `view.keepScreenOn = true`.
+  - Text fills the screen (default 22 sp, line-height 1.5, A-/A+ 18–30 sp in 3 sp steps, saveable);
+    current sentence `primaryContainer` highlight + auto-follow scrolled to the upper third
+    (`animateScrollToItem(index, -viewportHeight/3)`); tap sentence -> `realtime.seekTo(chapter, i)`.
+  - Bottom: position line + prev/next chapter, prev/next sentence, play/pause (same APIs as inline).
+  - X / system back pops the route (listening keeps going; system bars restored); if listening
+    stops or the book switches it closes itself. `ForgeRoot` hides TopAppBar/ListenBar/MiniPlayer and
+    drops Scaffold padding on the readalong route.
+  - Strings in EN/ES/FR/HI; 2 new unit tests (`ReadAlongLayoutTest`). 156 tests pass.
+- **On-device verified on the Onn tablet (Android 14, beta package)**: open book -> Listen now ->
+  Full screen; bars hidden; long 23-sentence chapter auto-follow + scroll; tap-to-jump; pause/play;
+  next/prev sentence; A-/A+; prev chapter; X and system back both return to book page with bars and
+  ListenBar restored and listening still running. Test book `longread` + pushed TXT removed afterwards.
+- Tablet beta install now carries this build (still reports v1.2.0-beta6 / versionCode 10; version
+  bump + beta release left for the owner). No release/tag created. `:app:assembleBeta` built at
+  `app/build/outputs/apk/beta/app-beta.apk`.
+- Note: `adb` PIN for tablet was needed to unlock; do not record it in repo docs.
