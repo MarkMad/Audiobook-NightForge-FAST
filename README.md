@@ -19,7 +19,7 @@ from Kokoro-82M.
 | Build | APK | What it is |
 |---|---|---|
 | **Stable v1.2.0** | [NightForge-FAST-v1.2.0.apk](https://github.com/kingfish600/Audiobook-NightForge-FAST/releases/download/v1.2.0/NightForge-FAST-v1.2.0.apk) | **Current stable release** — rolls up beta1–beta6 (pitch easing, natural pauses, system TTS, live-listening + read-along fixes, export fixes, Markdown, Back button) |
-| **Beta v1.2.0-beta6** | [NightForge-FAST-v1.2.0-beta6.apk](https://github.com/kingfish600/Audiobook-NightForge-FAST/releases/download/v1.2.0-beta6/NightForge-FAST-v1.2.0-beta6.apk) | Pre-release test build — same code as v1.2.0, separate beta package for testers |
+| **Beta v1.2.1-beta7** | [NightForge-FAST-v1.2.1-beta7.apk](https://github.com/kingfish600/Audiobook-NightForge-FAST/releases/download/v1.2.1-beta7/NightForge-FAST-v1.2.1-beta7.apk) | Pre-release test build — v1.2.0 plus **full-screen read-along** (new), separate beta package for testers |
 
 Sideload on arm64 Android 10+. Nothing is downloaded at runtime - the app has no
 internet permission at all. On GitHub each release also keeps its APK under
@@ -27,8 +27,9 @@ internet permission at all. On GitHub each release also keeps its APK under
 file.
 
 **v1.2.0** is the current stable release; detailed notes are in
-[RELEASE_NOTES.md](RELEASE_NOTES.md). `v1.2.0-beta6` is the same code in the beta
-package.
+[RELEASE_NOTES.md](RELEASE_NOTES.md). **v1.2.1-beta7** is the current beta test
+build: v1.2.0 plus **full-screen read-along** — see
+[RELEASE_NOTES-BETA.md](RELEASE_NOTES-BETA.md).
 
 **Beta channel:** future test builds are published as pre-releases. They install
 **alongside** the stable app as "NightForge FAST Beta"

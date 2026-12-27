@@ -423,6 +423,7 @@ Two threads is the sweet spot on both; the default setting is 2.
 ## 10. Version history (git log)
 
 ```
+v1.2.1-beta7: full-screen read-along (feature commit db3fcb5); versionCode 11, versionName 1.2.1; beta pre-release asset NightForge-FAST-v1.2.1-beta7.apk
 v1.2.0: stable promotion of beta6 (assembleRelease -> NightForge-FAST-v1.2.0.apk);
  Markdown import copy; release notes rewritten; README Stable v1.2.0
 post-v1.2.0: phone updated (1.2.0 + beta6), beta6 APK rebuilt for copy parity and release asset replaced
@@ -470,3 +471,9 @@ eb2469d fix: bottom player controls were under the system navigation bar on 3-bu
   bump + beta release left for the owner). No release/tag created. `:app:assembleBeta` built at
   `app/build/outputs/apk/beta/app-beta.apk`.
 - Note: `adb` PIN for tablet was needed to unlock; do not record it in repo docs.
+
+### v1.2.1-beta7 published (2026-12-26)
+- Bumped versionCode 10 -> 11, versionName 1.2.0 -> 1.2.1, beta suffix -beta6 -> -beta7.
+- Built signed beta APK, copied to `NightForge-FAST-v1.2.1-beta7.apk`, annotated tag `v1.2.1-beta7`.
+- GitHub pre-release `NightForge FAST v1.2.1-beta7 (test build)` with notes from `RELEASE_NOTES-BETA.md` and asset uploaded.
+- Beta package on tablet updated to 1.2.1-beta7 (stable v1.2.0 untouched).
