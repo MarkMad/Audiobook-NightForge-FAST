@@ -486,6 +486,14 @@ eb2469d fix: bottom player controls were under the system navigation bar on 3-bu
 - Owner: "tests good please merge into stable". `RELEASE_NOTES.md` rewritten for v1.2.1 (full-screen
   read-along + rolled-up v1.2.0 notes); README download table now Stable v1.2.1 + Beta beta7.
 - Built `:app:assembleRelease` (versionCode 11, versionName 1.2.1, release package
-  `com.forge.nightforgefast`), copied to `NightForge-FAST-v1.2.1.apk`; tag `v1.2.1`; GitHub release
-  "NightForge FAST v1.2.1" (not pre-release, latest) with asset uploaded; installed over stable v1.2.0
-  on the tablet (library/positions kept). Beta `v1.2.1-beta7` remains available for testers.
+  `com.forge.nightforgefast`), copied to `NightForge-FAST-v1.2.1.apk`
+  (57,351,643 B, sha256 96c5a0fa95f2872d6ba5460dce6830127ee0ac4c0257bd2f1dfd97ec8476d23f);
+  `:app:testReleaseUnitTest` 156/156 pass. Tag `v1.2.1` (annotated) pushed; GitHub stable release
+  "NightForge FAST v1.2.1" (release id 499198718, prerelease false, `make_latest` -> `releases/latest`
+  is v1.2.1) with asset uploaded (API digest matches local; download URL HTTP 200).
+- Installed v1.2.1 over stable v1.2.0 on the tablet (versionCode 11, versionName 1.2.1; own library
+  empty before & after, since smoke-book lived in the beta package). Stable full-screen read-along
+  smoke-tested on the release build (import -> Listen now -> Full screen -> sentence 5/5, bars hidden ->
+  X back); test book + TXT cleaned up. Beta `v1.2.1-beta7` remains available for testers.
+- Phone not connected during this release, so stable on the phone is still v1.2.0; update it when
+  connected (`adb install -r NightForge-FAST-v1.2.1.apk`).
