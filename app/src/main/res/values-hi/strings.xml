@@ -47,7 +47,11 @@
     <string name="book_not_found">पुस्तक नहीं मिली।</string>
     <string name="book_language_label">भाषा</string>
     <string name="book_voice_label">आवाज़</string>
-    <string name="book_voice_summary">%1$s · %2$s · Paradee-8M-v1.3</string>
+    <string name="book_voice_summary">%1$s · %2$s · %3$s</string>
+    <string name="book_voice_speed_title">आवाज़ और गति</string>
+    <string name="book_file_section_title">ऑडियोबुक फ़ाइल</string>
+    <string name="book_chapters_title">अध्याय</string>
+    <string name="book_chapters_forged_summary">%2$d में से %1$d अध्याय बने</string>
     <string name="book_preview_busy">"  पूर्वावलोकन बनाया जा रहा है…"</string>
     <string name="book_preview_button">"  इस गति का पूर्वावलोकन"</string>
     <string name="book_speed_label">गति: %1$.2f×</string>
@@ -95,9 +99,16 @@
 
     <!-- Settings screen -->
     <string name="settings_language_title">ऐप की भाषा</string>
-    <string name="settings_language_caption">मेन्यू और लेबल बदलता है। ऑडियोबुक की भाषा हर पुस्तक के लिए अलग चुनी जाती है।</string>
+    <string name="settings_language_caption">मेन्यू और लेबल बदलता है। डिफ़ॉल्ट ऑडियोबुक भाषा नीचे सेट की जाती है।</string>
+    <string name="settings_default_voice_title">ऑडियोबुक की डिफ़ॉल्ट भाषा और आवाज़</string>
+    <string name="settings_default_voice_caption">नई पुस्तकें और अभी भी स्टॉक अंग्रेज़ी डिफ़ॉल्ट (af_heart) पर मौजूद पुस्तकें यही भाषा और आवाज़ इस्तेमाल करेंगी। पुस्तक के अपने पेज पर चुनी गई आवाज़ बनी रहती है।</string>
+    <string name="settings_default_apply_all">सभी पुस्तकों पर लागू करें</string>
+    <string name="settings_default_apply_all_caption">आपकी लाइब्रेरी की हर पुस्तक की आवाज़ बदल देता है, उन पुस्तकों की भी जो किसी और भाषा पर सेट हैं।</string>
+    <string name="settings_default_applied">%1$d पुस्तक(ों) पर लागू किया गया।</string>
+    <string name="settings_default_applied_none">हर पुस्तक पहले से ही यही भाषा और आवाज़ इस्तेमाल कर रही है।</string>
+    <string name="settings_default_applied_skipped">%1$d पुस्तक(ों) पर लागू किया गया। जो पुस्तक अभी बन रही है, वह पूरी होने तक अपनी आवाज़ रखेगी।</string>
     <string name="settings_engine_title">इंजन</string>
-    <string name="settings_engine_description">Paradee-8M-v1.3 - अंग्रेज़ी, हिंदी, फ़्रेंच और स्पैनिश में 8 आवाज़ें, 24 kHz, ऐप के साथ शामिल (कोई डाउनलोड नहीं)</string>
+    <string name="settings_engine_description">Paradee-8M-v1.3 - अंग्रेज़ी, हिंदी, फ़्रेंच और स्पैनिश में 8 आवाज़ें, साथ ही तेज़ अंग्रेज़ी आवाज़ Paradee v2f_lite, 24 kHz, ऐप के साथ शामिल (कोई डाउनलोड नहीं)</string>
     <string name="settings_synthesis_title">संश्लेषण</string>
     <string name="settings_threads_label">CPU थ्रेड: %1$d</string>
     <string name="settings_threads_description">2 थ्रेड दोनों मापे गए डिवाइसों पर सबसे अच्छा संतुलन हैं (कम-शक्ति वाले टैबलेट पर 13.6× रीयलटाइम, Snapdragon 8 Elite फ़ोन पर 59×); ज़्यादा थ्रेड केवल टकराव बढ़ाते हैं।</string>
@@ -127,7 +138,7 @@
     <string name="settings_allow_background">पृष्ठभूमि में बिना रोक-टोक बनाने की अनुमति दें…</string>
     <string name="settings_crash_subject">Audiobook NightForge क्रैश रिपोर्ट</string>
     <string name="settings_share_crash">क्रैश रिपोर्ट साझा करें</string>
-    <string name="settings_about">Audiobook NightForge %1$s — EPUB/TXT/Markdown/PDF पुस्तकों को पूरी तरह ऑफ़लाइन Paradee-8M-v1.3 (अंग्रेज़ी, हिंदी, फ़्रेंच और स्पैनिश में आठ आवाज़ें, 24 kHz) से .ogg/.m4a/.wav अध्यायों में बनाता है। निर्माण पृष्ठभूमि कार्य के रूप में चलता है और इसे केवल चार्जिंग स्थिति तक सीमित किया जा सकता है ताकि यह आपकी बैटरी को कभी न छुए।</string>
+    <string name="settings_about">Audiobook NightForge %1$s — EPUB/TXT/Markdown/PDF पुस्तकों को पूरी तरह ऑफ़लाइन Paradee-8M-v1.3 (अंग्रेज़ी, हिंदी, फ़्रेंच और स्पैनिश में आठ आवाज़ें, 24 kHz) और तेज़ अंग्रेज़ी आवाज़ Paradee v2f_lite से .ogg/.m4a/.wav अध्यायों में बनाता है। निर्माण पृष्ठभूमि कार्य के रूप में चलता है और इसे केवल चार्जिंग स्थिति तक सीमित किया जा सकता है ताकि यह आपकी बैटरी को कभी न छुए।</string>
     <string name="voice_label_af_heart">अमेरिकी महिला · प्रमुख</string>
     <string name="voice_label_bf_isabella">ब्रिटिश महिला</string>
     <string name="voice_label_am_puck">अमेरिकी पुरुष · चंचल</string>
@@ -136,6 +147,7 @@
     <string name="voice_label_hm_omega">हिन्दी पुरुष</string>
     <string name="voice_label_ff_siwis">फ़्रेंच महिला</string>
     <string name="voice_label_em_alex">स्पेनिश पुरुष</string>
+    <string name="voice_label_heart_fast">अमेरिकी महिला · हार्ट v2 (तेज़)</string>
     <string name="book_voice_locked">इस पुस्तक के निर्माण के दौरान आवाज़ और गति लॉक रहती हैं।</string>
     <string name="queue_badge">कतार में</string>
     <string name="queue_waiting">कतार में - वर्तमान पुस्तक पूरी होने पर शुरू होगा।</string>
@@ -143,6 +155,20 @@
     <string name="queue_removed_snackbar">कतार से हटा दिया</string>
     <string name="book_queue_audiobook">"  ऑडियोबुक कतार में लगाएँ"</string>
     <string name="listen_title">सुनें</string>
+    <string name="listen_now_playing">अभी सुन रहे हैं</string>
+    <string name="listen_box_caption">लाइव सुनें, साथ-साथ पढ़ें, या ऑडियोबुक फ़ाइल बनाएँ।</string>
+    <string name="listen_option_live">ऑडियोबुक सुनें</string>
+    <string name="listen_option_live_desc">ऐप में लाइव ऑडियो — किसी फ़ाइल की ज़रूरत नहीं</string>
+    <string name="listen_option_read">सुनें और पढ़ें</string>
+    <string name="listen_option_read_desc">स्क्रीन पर टेक्स्ट के साथ लाइव ऑडियो</string>
+    <string name="listen_option_file">ऑडियोबुक बनाएँ (फ़ाइल में)</string>
+    <string name="listen_option_file_desc">अध्याय बनाएँ जिन्हें आप सहेज और निर्यात कर सकें</string>
+    <string name="listen_option_file_continue">ऑडियोबुक बनाना जारी रखें (फ़ाइल में)</string>
+    <string name="listen_option_file_running">ऑडियोबुक बन रही है… %1$d%%</string>
+    <string name="listen_option_file_queued">कतार में — बनने का इंतज़ार</string>
+    <string name="listen_option_file_complete">ऑडियोबुक तैयार ✓</string>
+    <string name="listen_option_file_desc_running">प्रगति और रोकें नीचे ऑडियोबुक फ़ाइल सेक्शन में हैं।</string>
+    <string name="listen_option_file_desc_complete">नीचे से निर्यात करें।</string>
     <string name="listen_now">अभी सुनें</string>
     <string name="listen_resume">फिर से सुनें · अध्याय %1$d · %2$s</string>
     <string name="listen_start_over">शुरुआत से सुनें</string>

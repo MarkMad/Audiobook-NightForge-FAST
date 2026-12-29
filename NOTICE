@@ -12,6 +12,11 @@ It bundles the Paradee-8M-v1.3 text-to-speech model
 licensed under the Apache License, Version 2.0. Paradee is a distillation of
 Kokoro-82M (https://huggingface.co/hexgrad/Kokoro-82M), Apache-2.0.
 
+It also bundles the single-voice Paradee v2f_lite text-to-speech model by
+MesmerTools (https://mesmer.tools/paradee/onnx/), licensed under the Apache
+License, Version 2.0. v2f_lite is a rebuild of Paradee-8M, which is a
+distillation of Kokoro-82M (https://huggingface.co/hexgrad/Kokoro-82M), Apache-2.0.
+
 It bundles English G2P lexicon data from misaki
 (https://github.com/hexgrad/misaki), licensed under the Apache License, Version 2.0,
 and uses ONNX Runtime (https://github.com/microsoft/onnxruntime), MIT-licensed.

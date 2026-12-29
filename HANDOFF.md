@@ -497,3 +497,70 @@ eb2469d fix: bottom player controls were under the system navigation bar on 3-bu
   X back); test book + TXT cleaned up. Beta `v1.2.1-beta7` remains available for testers.
 - Phone not connected during this release, so stable on the phone is still v1.2.0; update it when
   connected (`adb install -r NightForge-FAST-v1.2.1.apk`).
+
+## 12. 2026-12-28 — GitHub issues #2–#5 (bi4key) fixed in beta v1.2.2-beta8
+
+User asked to fix all four open issues from bi4key and publish an updated beta (issue #1 was already
+fixed earlier; stable v1.2.1 untouched). Three teammates worked on disjoint scopes under one lead:
+- **#3 notification controls** (`notif`): new `playback/PlaybackNotificationService.kt` (mediaPlayback
+  foreground service, platform `MediaSession` + `MediaStyle` notification, 8 white vector icons).
+  Started from `PlayerController.playBook` (forged ExoPlayer) and `RealtimePlayerController.playBook`
+  (live AudioTrack). 5 actions: prev chapter, prev sentence (live) / rewind 15 s (forged), play/pause,
+  next sentence (live) / forward 15 s (forged), next chapter; plus Stop/dismiss; hardware/Bluetooth
+  keys via session callbacks; Android 13+ Quick Settings media card uses custom actions for
+  rewind/forward. Pause keeps notification; stop/swipe stops both engines. `PlayerController` gained
+  `seekRelative()` + immediate `seekTo` UI sync; `RealtimePlayerController` only start hook.
+  Manifest: `FOREGROUND_SERVICE_MEDIA_PLAYBACK` + service declared `foregroundServiceType="mediaPlayback"`.
+- **#4 default voice + #5 Listen box** (`uifeat`): `AppSettings.defaultVoice` (`default_voice`,
+  validated via `ParadeeVoices`), `LibraryRepository` default-voice provider (new imports + stock
+  `af_heart` books adopt default at startup / on change), `Book.voiceExplicit` pin so an explicitly
+  chosen `af_heart` is not reverted, `adoptDefaultVoice()` / `applyVoiceToAll()` (skips book currently
+  forging). Settings card "Default audiobook language & voice" (language+voice chips, summary, Apply
+  to all books, inline result). BookDetailScreen split into: header card → accent **Listen** box with 3
+  options (Listen audiobook live; Listen & Read starts live + opens full-screen read-along; Make
+  audiobook to file) → Voice & speed card → Audiobook file card (existing forge/progress/stop/export/
+  M4B logic) → Chapters. Reading of Listen & Read starts playback synchronously before navigation.
+  26 new + 4 changed strings in EN/HI/FR/ES (186 keys each; `scripts/check-translations.py` OK).
+- **#2 Mesmer model** (`mesmer`): benchmarked MesmerTools' Apache-2.0 Paradee releases on 8 English
+  sentences, host CPU 1 thread, UTMOS22-strong: v2f_lite 2.64 MB RTF 0.002 UTMOS 4.454; v2f 3.42 MB
+  0.003/4.421; v2g 2.32 MB 0.002/4.363; our v1.3 int8 8.46 MB 0.014/4.400 (clips saved in
+  `../mesmer-bench/`). Integrated **v2f_lite as new English voice `heart_fast`** (index 8, label
+  "US female · Heart v2 (fast)", modelLabel "Paradee v2f_lite (fast)", 2.64 MB in `assets/paradee2/`,
+  SHA-256 35a9dd81…ba5121d, vocab identical). `ParadeeEngine` refactored to two models (primary v1.3
+  same semantics; secondary best-effort; fast routing by voice; feeds `input_ids`+`speed` only, no
+  `voice` input; release closes both). 9 voices total (5 EN + 2 HI + 1 FR + 1 ES); system TTS exposes
+  all 9. Mesmer's Heart v4 (578 kB) and 9 Phonon-31m voices are `.pdn` WASM-engine only → not bundled;
+  documented in release notes. Notices/credits updated (NOTICE, THIRD_PARTY_NOTICES, assets README).
+- **Tests**: new `ParadeeVoicesTest` (7), `ParadeeAssetsTest` (4), `LibraryRepositoryPolicyTest` (5);
+  `:app:testBetaUnitTest` → 172 tests, 0 failures. `:app:assembleBeta` (R8/shrink) OK: 59,740,331 B,
+  versionCode 12 / versionName 1.2.2-beta8 (`app/build.gradle.kts`: 1.2.1→1.2.2, code 11→12, suffix
+  -beta7→-beta8). Separate `check-translations` OK; v2f_lite supports T=512 (510 phonemes + pads) and
+  RTF ~0.002 in a Python T=64..512 sweep.
+- **On-device (Onn tablet, Android 14, beta package, installed over beta7; library kept smoke-book)**:
+  - Book page renders new cards: accent Listen box with Resume/Start over, Listen & Read, Audiobook
+    ready ✓; Voice & speed with 5 English chips incl `heart_fast`; summary shows modelLabel.
+  - `heart_fast` Preview worked; **forge** of a newly imported 2-sentence TXT with `heart_fast`
+    completed in <8 s (1 chapter, 0:09, worker SUCCESS) → forged chapter played ("Part 1, 0:03/0:10");
+    `heart_fast` live listening worked (Now listening, sentence 3/4, no errors). New import opened with
+    all 3 Listen options enabled; test book + pushed TXT deleted afterwards (library back to smoke-book).
+  - **Notification live**: started from Listen & Read (landed in full-screen read-along with audio
+    playing) and from Start from the beginning; Home → foreground service `isForeground=true
+    types=0x2`, notification id 43, MediaSession active state PLAYING, metadata e.g.
+    `smoke-book, Chapter 2: A Longer One, Sentence 3 of 4 · 0:07`; Quick Settings media card showed
+    pause, previous/next, rewind/forward 15 s + progress; `cmd media_session dispatch` play-pause,
+    play, fast-forward (next sentence), rewind (prev sentence), next (next chapter), previous (prev
+    chapter), stop all worked; stop removed notification, session & service. 15 s background playback
+    kept playing (position advanced, chapter 2 sentence 3).
+  - **Notification forged**: tapping chapter row → `mode=FORGED`, metadata `Chapter 1: The Short One,
+    0:01 / 0:15`; next chapter → Ch2 0:00/0:22; fast-forward → 0:16/0:22; pause/play; previous chapter
+    → Ch2; rewind from end restarted Ch3 0:00; rewind/forward clamp in-chapter; stop removed service.
+    Media card showed progress slider, pause, prev/next, rewind/forward.
+  - **#4**: Settings shows default-voice card; changing default to Français selected ff_siwis and left
+    the explicitly-picked `heart_fast` book untouched (pin); **Apply to all books** → "Applied to
+    1 book(s)." and smoke-book became ff_siwis/French; restored default English + Apply all → af_heart;
+    force-stop/relaunch persisted voice + resume position; no FATAL/ANR in logcat.
+  - Tablet left with beta8 installed, smoke-book restored to af_heart, default language English.
+- **Release**: built/copied `NightForge-FAST-v1.2.2-beta8.apk` (59,740,331 B, sha256
+  4c2c61966d32ba3b5bddba811a201e2bce4bda8e42a86f20cfe3e7c83e146c63), tag `v1.2.2-beta8`, GitHub
+  pre-release with notes from `RELEASE_NOTES-BETA.md`; stable v1.2.1 remains `releases/latest`.
+  README beta row/features/voices/credits updated; BUILDING assets/layout updated.

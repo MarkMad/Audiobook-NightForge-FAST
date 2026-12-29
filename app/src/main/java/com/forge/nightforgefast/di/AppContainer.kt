@@ -17,7 +17,9 @@ import java.io.File
 /** Hand-rolled dependency container - deliberately simple. */
 class AppContainer(private val context: Context) : ContainerApi {
     override val settings = AppSettings(context)
-    override val library = LibraryRepository(context)
+    // New imports take the Settings default voice; books still on the stock
+    // English voice adopt it when the library loads (see LibraryRepository.reload).
+    override val library = LibraryRepository(context) { settings.defaultVoice.value }
 
     /**
      * The one engine: Paradee-8M-v1.3, a distilled Kokoro that

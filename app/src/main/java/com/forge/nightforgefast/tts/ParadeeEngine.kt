@@ -17,17 +17,29 @@ import java.nio.LongBuffer
 import java.security.MessageDigest
 
 /**
- * Offline speech engine backed by the bundled Paradee-8M-v1.3 int8 ONNX graph.
+ * Offline speech engine backed by the bundled Paradee ONNX graphs.
  *
- * The model is a single graph with eight voices and a fixed 24 kHz output:
- * `input_ids` int64 `[1, T]` (T <= 512) plus `speed` float `[1]` and `voice`
- * int64 `[1]`, and a `waveform` float `[1, samples]` output. The `voice` input
- * is optional: older single-voice graphs (v1.1) have no such input and the
- * engine simply does not feed it.
+ * Two models ship in the APK:
+ *  - **primary** - Paradee-8M-v1.3 int8 (`assets/paradee/`), eight voices,
+ *    fixed 24 kHz output. It takes `input_ids` int64 `[1, T]` (T <= 512),
+ *    `speed` float `[1]` and - when the graph exposes it - `voice` int64
+ *    `[1]`, and returns `waveform` float `[1, samples]`. Older single-voice
+ *    graphs (v1.1) have no `voice` input; the engine simply does not feed it.
+ *  - **secondary** (fast) - Paradee v2f_lite (`assets/paradee2/`), one English
+ *    voice ("heart_fast"), fixed 24 kHz output. It is a single-voice graph:
+ *    `input_ids` + `speed` only, no `voice` input. It is ~6x faster than the
+ *    primary graph on the same CPU and is only used when "heart_fast" is
+ *    selected; every other voice stays on the primary graph.
  *
- * Threading: the ONNX session is created once by [load] and shared. Inference is
- * serialized on an internal lock because a single [OrtSession] is not meant to
- * run concurrent calls from a render worker and a preview at the same time.
+ * [load] loads the primary model first with the same failure semantics as
+ * before, then loads the secondary model best-effort: if the fast model is
+ * missing or fails to initialize, the primary voices keep working and
+ * "heart_fast" simply reports a synthesis failure. [release] closes both.
+ *
+ * Threading: the ONNX sessions are created once by [load] and shared.
+ * Inference is serialized on an internal lock because a single [OrtSession] is
+ * not meant to run concurrent calls from a render worker and a preview at the
+ * same time.
  */
 class ParadeeEngine(
     context: Context,
@@ -41,41 +53,28 @@ class ParadeeEngine(
     private val lock = Any()
 
     @Volatile
-    private var session: OrtSession? = null
+    private var primary: LoadedModel? = null
 
     @Volatile
-    private var sessionOptions: OrtSession.SessionOptions? = null
+    private var secondary: LoadedModel? = null
 
-    @Volatile
-    private var config: ModelConfig? = null
-
+    /** Native output rate; the primary model drives it (fast model is also 24 kHz). */
     override val sampleRate: Int
-        get() = config?.sampleRate ?: DEFAULT_SAMPLE_RATE
+        get() = primary?.config?.sampleRate ?: DEFAULT_SAMPLE_RATE
 
+    /** True once the primary model is loaded; the fast model is optional. */
     override val isLoaded: Boolean
-        get() = session != null
+        get() = primary != null
 
     override fun load(numThreads: Int): String? = synchronized(lock) {
-        if (session != null) return null
-        try {
-            val modelConfig = readConfig()
-            val modelFile = ensureModelFile()
-            val environment = OrtEnvironment.getEnvironment()
-            val options = OrtSession.SessionOptions()
-            try {
-                options.setIntraOpNumThreads(numThreads.coerceAtLeast(1))
-                options.setInterOpNumThreads(1)
-                // The default CPU arena grows per input shape and never returns
-                // memory to the OS, which balloons a long render. Off costs
-                // ~15-20% speed on the dev host but keeps the footprint flat.
-                options.setCPUArenaAllocator(false)
-                session = environment.createSession(modelFile.absolutePath, options)
-                sessionOptions = options
-                config = modelConfig
-            } catch (t: Throwable) {
-                options.close()
-                throw t
-            }
+        // Idempotent like before: a warm engine is a no-op. The fast model is
+        // loaded alongside the first primary load, so a failure there is only
+        // retried after release().
+        if (primary != null) return null
+        val threads = numThreads.coerceAtLeast(1)
+        return try {
+            primary = createModel(PRIMARY, threads)
+            loadSecondaryBestEffort(threads)
             null
         } catch (t: Throwable) {
             Log.e(TAG, "Paradee load failed", t)
@@ -85,10 +84,31 @@ class ParadeeEngine(
 
     override fun synthesize(text: String, speed: Float, voice: Int, easeStart: Boolean): FloatArray? {
         if (text.isBlank() || !isLoaded) return null
-        val modelConfig = config ?: return null
-        val voiceIndex = voice.coerceIn(0, (modelConfig.voices.size - 1).coerceAtLeast(0))
+        val primaryModel = primary ?: return null
+
+        // Resolve the requested voice to a model graph. Out-of-range indices
+        // keep the historical primary-model clamp; "heart_fast" (or any voice
+        // labelled with the fast model) is routed to the secondary graph.
+        val primaryVoiceCount = primaryModel.config.voices.size.coerceAtLeast(1)
+        val requested = ParadeeVoices.byIndex(voice)
+        val isFast = ParadeeVoices.usesFastModel(requested)
+        val entry = if (isFast) {
+            requested
+        } else {
+            ParadeeVoices.byIndex(voice.coerceIn(0, primaryVoiceCount - 1))
+        }
+        val model = if (isFast) secondary else primaryModel
+        if (model == null) {
+            Log.w(TAG, "Voice '${entry.name}' requested but its model is not loaded")
+            return null
+        }
+        val modelConfig = model.config
+        // Speaker index within the selected graph: the fast graph has one
+        // speaker and no `voice` input; the primary graph indexes its 8.
+        val voiceIndex = if (isFast) 0 else entry.index.coerceIn(0, (modelConfig.voices.size - 1).coerceAtLeast(0))
+
         val phonemes = try {
-            phonemizer.phonemize(text, ParadeeVoices.byIndex(voiceIndex).language)
+            phonemizer.phonemize(text, entry.language)
         } catch (t: Throwable) {
             Log.e(TAG, "Phonemizer failed", t)
             return null
@@ -102,10 +122,10 @@ class ParadeeEngine(
 
         val pieces = ArrayList<FloatArray>(chunks.size)
         for (chunk in chunks) {
-            val audio = infer(PhonemeIds.encode(chunk, modelConfig.vocab), clampedSpeed, voiceIndex) ?: return null
+            val audio = infer(model, PhonemeIds.encode(chunk, modelConfig.vocab), clampedSpeed, voiceIndex) ?: return null
             pieces.add(audio)
         }
-        val utterance = join(pieces)
+        val utterance = join(pieces, modelConfig.sampleRate)
         // Sentence-start pitch easing (r/tts feedback): each model call restarts
         // with the same rising onset, so lower the first ~160 ms of a new
         // sentence and slide back to normal. 0 in Settings turns it off.
@@ -127,27 +147,81 @@ class ParadeeEngine(
 
     override fun release() {
         synchronized(lock) {
-            try {
-                session?.close()
-            } catch (t: Throwable) {
-                Log.w(TAG, "Closing Paradee session failed", t)
-            }
-            session = null
-            try {
-                sessionOptions?.close()
-            } catch (t: Throwable) {
-                Log.w(TAG, "Closing Paradee session options failed", t)
-            }
-            sessionOptions = null
-            config = null
+            primary?.let { closeModel(it) }
+            primary = null
+            secondary?.let { closeModel(it) }
+            secondary = null
         }
         // OrtEnvironment is a process-wide singleton; never close it here.
     }
 
+    // ---------------------------------------------------------------- loading
+
+    /**
+     * Best-effort load of the fast English model. Any failure is logged and
+     * swallowed: the primary voices must keep working, and "heart_fast" falls
+     * back to a failed synthesis (null) until the next successful load.
+     */
+    private fun loadSecondaryBestEffort(numThreads: Int) {
+        if (secondary != null) return
+        try {
+            secondary = createModel(SECONDARY, numThreads)
+        } catch (t: Throwable) {
+            Log.w(
+                TAG,
+                "Fast voice '${ParadeeVoices.HEART_FAST_NAME}' (${SECONDARY.label}) unavailable: " +
+                    "secondary model failed to load, primary voices still work",
+                t,
+            )
+        }
+    }
+
+    /** Reads config, extracts the model asset and creates its ONNX session. */
+    private fun createModel(spec: ModelSpec, numThreads: Int): LoadedModel {
+        val modelConfig = readConfig(spec)
+        val modelFile = ensureModelFile(spec)
+        val environment = OrtEnvironment.getEnvironment()
+        val options = OrtSession.SessionOptions()
+        var session: OrtSession? = null
+        try {
+            options.setIntraOpNumThreads(numThreads)
+            options.setInterOpNumThreads(1)
+            // The default CPU arena grows per input shape and never returns
+            // memory to the OS, which balloons a long render. Off costs
+            // ~15-20% speed on the dev host but keeps the footprint flat.
+            options.setCPUArenaAllocator(false)
+            session = environment.createSession(modelFile.absolutePath, options)
+            return LoadedModel(spec, session, options, modelConfig)
+        } catch (t: Throwable) {
+            try {
+                session?.close()
+            } catch (_: Throwable) {
+            }
+            try {
+                options.close()
+            } catch (_: Throwable) {
+            }
+            throw t
+        }
+    }
+
+    private fun closeModel(model: LoadedModel) {
+        try {
+            model.session.close()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Closing ${model.spec.label} session failed", t)
+        }
+        try {
+            model.options.close()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Closing ${model.spec.label} session options failed", t)
+        }
+    }
+
     // ---------------------------------------------------------------- inference
 
-    private fun infer(ids: LongArray, speed: Float, voice: Int): FloatArray? = synchronized(lock) {
-        val active = session ?: return null
+    private fun infer(model: LoadedModel, ids: LongArray, speed: Float, voice: Int): FloatArray? = synchronized(lock) {
+        val active = model.session
         val environment = OrtEnvironment.getEnvironment()
         var inputIds: OnnxTensor? = null
         var speedTensor: OnnxTensor? = null
@@ -169,6 +243,9 @@ class ParadeeEngine(
             val inputs = HashMap<String, OnnxTensor>(3)
             inputs[INPUT_IDS] = idsTensor
             inputs[INPUT_SPEED] = rateTensor
+            // Single-voice graphs (v2f_lite, old v1.1) have no `voice` input,
+            // so only input_ids + speed are fed; the 8-voice primary graph
+            // gets its speaker id here.
             if (INPUT_VOICE in active.inputNames) {
                 val speakerTensor = OnnxTensor.createTensor(
                     environment,
@@ -197,9 +274,9 @@ class ParadeeEngine(
     }
 
     /** Concatenates utterance chunks with a short pause so joins don't click. */
-    private fun join(pieces: List<FloatArray>): FloatArray {
+    private fun join(pieces: List<FloatArray>, modelSampleRate: Int): FloatArray {
         if (pieces.size == 1) return pieces[0]
-        val gap = (sampleRate * CHUNK_GAP_SECONDS).toInt()
+        val gap = (modelSampleRate * CHUNK_GAP_SECONDS).toInt()
         val total = pieces.sumOf { it.size } + gap * (pieces.size - 1)
         val out = FloatArray(total)
         var offset = 0
@@ -213,8 +290,8 @@ class ParadeeEngine(
 
     // ------------------------------------------------------------ asset loading
 
-    private fun readConfig(): ModelConfig {
-        val text = assets.open(CONFIG_ASSET).bufferedReader().use { it.readText() }
+    private fun readConfig(spec: ModelSpec): ModelConfig {
+        val text = assets.open(spec.configAsset).bufferedReader().use { it.readText() }
         val json = JSONObject(text)
         val sampleRate = json.optInt("sample_rate", DEFAULT_SAMPLE_RATE)
             .takeIf { it > 0 } ?: DEFAULT_SAMPLE_RATE
@@ -235,18 +312,19 @@ class ParadeeEngine(
             (0 until voicesJson.length()).mapNotNull { i ->
                 voicesJson.optString(i).takeIf { it.isNotBlank() }
             }
-        return ModelConfig(sampleRate, vocab, voices.ifEmpty { listOf("af_heart") })
+        return ModelConfig(sampleRate, vocab, voices.ifEmpty { listOf(spec.defaultVoice) })
     }
 
     /**
-     * Copies the model asset into `filesDir/paradee/` exactly once. Later loads
-     * reuse it after a size + SHA-256 check against the sidecar written on copy,
-     * so an app update with a new model replaces the cached file.
+     * Copies a model asset into `filesDir/<spec.assetDir>/` exactly once.
+     * Later loads reuse it after a size + SHA-256 check against the sidecar
+     * written on copy, so an app update with a new model replaces the cached
+     * file. Primary and fast models use separate cache directories.
      */
-    private fun ensureModelFile(): File {
-        val dir = File(filesDir, ASSET_DIR)
-        val target = File(dir, MODEL_FILE)
-        val marker = File(dir, "$MODEL_FILE.sha256")
+    private fun ensureModelFile(spec: ModelSpec): File {
+        val dir = File(filesDir, spec.assetDir)
+        val target = File(dir, spec.modelFile)
+        val marker = File(dir, "${spec.modelFile}.sha256")
         if (target.isFile && target.length() > 0 && marker.isFile) {
             val expected = marker.readText().trim()
             if (expected.isNotEmpty() && expected == sha256(target)) return target
@@ -255,9 +333,9 @@ class ParadeeEngine(
         if (!dir.isDirectory && !dir.mkdirs()) {
             throw IOException("Could not create ${dir.absolutePath}")
         }
-        val temp = File(dir, "$MODEL_FILE.tmp")
+        val temp = File(dir, "${spec.modelFile}.tmp")
         val digest = MessageDigest.getInstance("SHA-256")
-        assets.open(MODEL_ASSET).use { input ->
+        assets.open(spec.modelAsset).use { input ->
             temp.outputStream().use { output ->
                 val buffer = ByteArray(IO_BUFFER)
                 while (true) {
@@ -313,6 +391,28 @@ class ParadeeEngine(
             "Could not load Paradee: ${t.message ?: t.javaClass.simpleName}"
     }
 
+    private data class ModelSpec(
+        /** Log-friendly model name. */
+        val label: String,
+        /** Cache directory name under filesDir; also the asset directory. */
+        val assetDir: String,
+        /** Config asset path, e.g. `paradee/config.json`. */
+        val configAsset: String,
+        /** ONNX asset path, e.g. `paradee/paradee_int8.onnx`. */
+        val modelAsset: String,
+        /** Cached file name under `filesDir/<assetDir>/`, e.g. `paradee_int8.onnx`. */
+        val modelFile: String,
+        /** Fallback voice name when the config omits `voices`. */
+        val defaultVoice: String,
+    )
+
+    private class LoadedModel(
+        val spec: ModelSpec,
+        val session: OrtSession,
+        val options: OrtSession.SessionOptions,
+        val config: ModelConfig,
+    )
+
     private data class ModelConfig(
         val sampleRate: Int,
         val vocab: Map<Char, Int>,
@@ -321,10 +421,6 @@ class ParadeeEngine(
 
     private companion object {
         const val TAG = "ParadeeEngine"
-        const val ASSET_DIR = "paradee"
-        const val MODEL_ASSET = "paradee/paradee_int8.onnx"
-        const val CONFIG_ASSET = "paradee/config.json"
-        const val MODEL_FILE = "paradee_int8.onnx"
         const val INPUT_IDS = "input_ids"
         const val INPUT_SPEED = "speed"
         const val INPUT_VOICE = "voice"
@@ -333,5 +429,25 @@ class ParadeeEngine(
         const val IO_BUFFER = 64 * 1024
         const val CHUNK_GAP_SECONDS = 0.04f
         const val HEX = "0123456789abcdef"
+
+        /** Eight-voice Paradee-8M-v1.3 int8 graph (unchanged location). */
+        val PRIMARY = ModelSpec(
+            label = "paradee-v1.3",
+            assetDir = "paradee",
+            configAsset = "paradee/config.json",
+            modelAsset = "paradee/paradee_int8.onnx",
+            modelFile = "paradee_int8.onnx",
+            defaultVoice = "af_heart",
+        )
+
+        /** Single-voice Paradee v2f_lite "heart_fast" graph. */
+        val SECONDARY = ModelSpec(
+            label = "paradee-v2f_lite",
+            assetDir = "paradee2",
+            configAsset = "paradee2/config.json",
+            modelAsset = "paradee2/paradee_v2f_lite.onnx",
+            modelFile = "paradee_v2f_lite.onnx",
+            defaultVoice = ParadeeVoices.HEART_FAST_NAME,
+        )
     }
 }

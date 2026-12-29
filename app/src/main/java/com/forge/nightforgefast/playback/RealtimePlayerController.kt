@@ -128,6 +128,7 @@ class RealtimePlayerController(
         startPositionTicker()
         if (!paused) track?.play()
         updateUi()
+        PlaybackNotificationService.start(appContext)
     }
 
     fun toggle() = if (paused) resume() else pause()

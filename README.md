@@ -3,13 +3,17 @@
 Convert EPUB/TXT/Markdown/PDF ebooks into audiobooks **fully offline, on your Android device** —
 no server, no cloud, no account. FAST is a spin-off of
 [Audiobook NightForge](https://github.com/kingfish600/Audiobook-NightForge) that swaps
-sherpa-onnx for a single tiny model: **Paradee-8M-v1.3**, an 8M-parameter TTS distilled
-from Kokoro-82M.
+sherpa-onnx for two tiny on-device models: **Paradee-8M-v1.3** (8 voices, distilled from
+Kokoro-82M) and the fast single-voice English **Paradee v2f_lite** (2.6 MB).
 
-- **Fast.** The int8 ONNX graph is 8.5 MB and runs ~60× faster than real time on one CPU
-  thread (desktop reference). Measured on the low-power Onn test tablet: **13.6× realtime**
-  at 2 threads (RTF 0.073), so a 10-hour audiobook is under an hour of rendering.
-- **Small.** One bundled model, eight voices in four languages, no downloads, no model manager.
+- **Fast.** The 8.5 MB int8 graph runs ~60× faster than real time on one CPU thread
+  (desktop reference). Measured on the low-power Onn test tablet: **13.6× realtime** at
+  2 threads (RTF 0.073), so a 10-hour audiobook is under an hour of rendering. The optional
+  fast English voice `heart_fast` (v2f_lite, 2.6 MB) is ~6× faster again in the desktop
+  reference (RTF 0.002 vs 0.014) and scores 4.45 vs 4.40 UTMOS on an 8-sentence sample.
+- **Small.** Two bundled models (~11 MB total), **nine voices in four languages**
+  (5 English — 4 from v1.3 plus the fast `heart_fast` — 2 Hindi, 1 French, 1 Spanish),
+  no downloads, no model manager.
 - **Offline by construction.** The app has no `INTERNET` permission at all.
 - **Four interface languages** besides the reading voices: English, हिन्दी, Français,
   Español (`values-hi/fr/es`), switchable in Settings and followed by TalkBack.
@@ -19,7 +23,7 @@ from Kokoro-82M.
 | Build | APK | What it is |
 |---|---|---|
 | **Stable v1.2.1** | [NightForge-FAST-v1.2.1.apk](https://github.com/kingfish600/Audiobook-NightForge-FAST/releases/download/v1.2.1/NightForge-FAST-v1.2.1.apk) | **Current stable release** — v1.2.0 plus **full-screen read-along** |
-| **Beta v1.2.1-beta7** | [NightForge-FAST-v1.2.1-beta7.apk](https://github.com/kingfish600/Audiobook-NightForge-FAST/releases/download/v1.2.1-beta7/NightForge-FAST-v1.2.1-beta7.apk) | Pre-release test build — same code as v1.2.1, separate beta package for testers |
+| **Beta v1.2.2-beta8** | [NightForge-FAST-v1.2.2-beta8.apk](https://github.com/kingfish600/Audiobook-NightForge-FAST/releases/download/v1.2.2-beta8/NightForge-FAST-v1.2.2-beta8.apk) | Pre-release test build — **notification controls, new Listen box, default voice, fast `heart_fast` English voice** (issues #2–#5), separate beta package |
 
 Sideload on arm64 Android 10+. Nothing is downloaded at runtime - the app has no
 internet permission at all. On GitHub each release also keeps its APK under
@@ -27,8 +31,8 @@ internet permission at all. On GitHub each release also keeps its APK under
 file.
 
 **v1.2.1** is the current stable release; detailed notes are in
-[RELEASE_NOTES.md](RELEASE_NOTES.md). `v1.2.1-beta7` is the same code in the beta
-package (see [RELEASE_NOTES-BETA.md](RELEASE_NOTES-BETA.md)).
+[RELEASE_NOTES.md](RELEASE_NOTES.md). `v1.2.2-beta8` is the current test build in the
+beta package (see [RELEASE_NOTES-BETA.md](RELEASE_NOTES-BETA.md)).
 
 **Beta channel:** future test builds are published as pre-releases. They install
 **alongside** the stable app as "NightForge FAST Beta"
@@ -40,44 +44,55 @@ removed without touching the stable app or its library.
 1. **Import** an EPUB, TXT, Markdown (`.md`/`.markdown`) or PDF (system file
    picker; PDFs must be born-digital text). The new book opens straight away so
    you can pick a voice and start forging.
-2. Pick a **language** (English is the default), one of its **voices**, and a **speed**.
-3. Hit **Render**. A WorkManager job walks the book chapter by chapter:
+2. Pick a **language** (English is the default; a default language & voice for new books
+   and on startup can be set in Settings), one of its **voices** (English has five,
+   including the fast `heart_fast`), and a **speed**.
+3. Hit **Make audiobook (to file)** / **Render**. A WorkManager job walks the book chapter by chapter:
    - text → sentences → chunks,
    - chunks → **phonemes** with the Kotlin misaki-compatible G2P
      (English lexicon + a 0.9 MB OOV neural G2P for unknown words),
    - phonemes → **Paradee** ONNX inference (24 kHz float PCM),
    - PCM → AAC-LC (or Opus/WAV) via `MediaCodec`, muxed per chapter.
-4. Play chapters in-app (Media3), export them as `.m4a` files, or remux the whole
+4. **Three clear ways to enjoy a book** sit in a highlighted **Listen** box at the top of
+   the book page: **Listen audiobook** (live audio), **Listen & Read** (starts live audio
+   and opens the full-screen read-along reader immediately), and **Make audiobook (to
+   file)**. Voice & speed live in their own card below, and the **Audiobook file** section
+   holds forge progress, stop, export and `.m4b` options.
+5. Play chapters in-app (Media3), export them as `.m4a` files, or remux the whole
    book into one `.m4b`. Chapters and the single-file `.m4b` both go to
    `Music/Audiobook NightForge/<Book Title>/` automatically, or to the folder
    you choose in Settings → Export folder (in a sub-folder per book). No "save
    to" dialog; re-exporting replaces the earlier file; the book screen states
    the destination and every export confirms the exact path.
-5. Or **listen live** without forging: the book is synthesized sentence by sentence
+6. Or **listen live** without forging: the book is synthesized sentence by sentence
    while it plays, with skip controls and a saved position per book that survives
    app restarts. Toggle **Read along** on the book page to follow the chapter text,
    or **Full screen** for an immersive reader: the text fills the display (system
    bars hidden, screen stays awake), the current sentence is highlighted and
    followed automatically, tap any sentence to jump playback there, A−/A+ text
    sizes, and compact playback controls stay at the bottom.
-6. **Sentence-start pitch easing**: the model is called per sentence, so
+   While live listening or playing a forged chapter, an **ongoing media notification**
+   (and Android 13+ Quick Settings media player / lock screen / headset keys) offers
+   previous chapter, previous sentence or rewind 15 s, play/pause, next sentence or
+   forward 15 s, and next chapter; pause keeps the notification, stop/swipe ends playback.
+7. **Sentence-start pitch easing**: the model is called per sentence, so
    every sentence restarts with a small rising inflection; the first 160 ms of
    each sentence can be lowered by 0-3 semitones (default 1.5) and slide back to
    normal pitch. Adjustable in Settings, 0 turns it off.
-7. **Natural pauses**: the model leaves ~0.3 s lead-in and ~0.5 s tail
+8. **Natural pauses**: the model leaves ~0.3 s lead-in and ~0.5 s tail
    around every sentence; that dead air is trimmed to a 40 ms head and replaced
    with a punctuation-sized pause (400 ms at a full stop, less at `; : — ,`).
    Toggle in Settings.
-8. **System TTS engine**: enable this app under Android Settings →
-   Text-to-speech output and other reading apps can use its 8 voices too; each
+9. **System TTS engine**: enable this app under Android Settings →
+   Text-to-speech output and other reading apps can use its 9 voices too; each
    sentence gets the same pauses and pitch easing, at the system's speech rate
    (0.5-2x). Pitch requests are not applied yet.
-9. **Exports you can find**: default and chosen-folder exports both
+10. **Exports you can find**: default and chosen-folder exports both
    place the single-file `.m4b` next to the chapters; destination shown before
    export and confirmed with full path after; re-exporting replaces the old file
    (in place for a chosen folder, existing MediaStore row in the Music library);
    short books export fine (moov-before-mdat MP4s handled).
-10. **Markdown + smoother import & navigation**: import `.md`/`.markdown`
+11. **Markdown + smoother import & navigation**: import `.md`/`.markdown`
     with formatting stripped (headings become chapters; code blocks, images and
     URLs skipped — on some ROMs keep `.md` out of Download, where the system
     picker hides it); imported books open straight away and un-forged cards
@@ -89,9 +104,9 @@ removed without touching the stable app or its library.
 | NightForge | FAST |
 |---|---|
 | sherpa-onnx JNI (vendored `.so`) | ONNX Runtime Android + Kotlin engine (`tts/`) |
-| Kokoro-82M multi-lang bundle, downloadable catalog | Paradee-8M-v1.3 int8, bundled in the APK |
+| Kokoro-82M multi-lang bundle, downloadable catalog | Paradee-8M-v1.3 int8 (8 voices) + Paradee v2f_lite (fast English), bundled in the APK |
 | espeak-ng front end inside sherpa | pure-Kotlin misaki-compatible G2P (`g2p/`) |
-| 53 voices via `voices.bin` | 8 voices (English, Hindi, French, Spanish) via the model's `voice` input |
+| 53 voices via `voices.bin` | 9 voices: 8 via v1.3's `voice` input (English, Hindi, French, Spanish) + fast English `heart_fast` |
 
 ## Building
 
@@ -131,11 +146,17 @@ spot on both devices; more threads only add contention.
 - PDFs must contain real text, not scans.
 - Paradee is a distilled 8M model: it is fast and clear, but less expressive than its
   82M teacher.
+- `heart_fast` is a single-voice (US female) fast English model; the other nine Mesmer
+  Phonon-31m voices and Mesmer's 578 kB Heart v4 are `.pdn`/WASM-only and are not bundled.
+- Changing the default voice or a book's voice does not re-render already-forged chapters;
+  re-forge a book if you want its files in the new voice.
 
 ## Credits
 
 - [Paradee](https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3) by Sahil Mahendrakar
   (Apache-2.0), distilled from [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M).
+- Fast English voice model [Paradee v2f_lite](https://mesmer.tools/paradee/onnx/) by
+  MesmerTools (Apache-2.0), a rebuild of Paradee-8M, trained on Kokoro-82M's af_heart.
 - [misaki](https://github.com/hexgrad/misaki) by hexgrad (Apache-2.0) for the English G2P
   design and lexicon.
 - The app shell is derived from Audiobook NightForge (MIT).

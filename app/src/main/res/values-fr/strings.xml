@@ -46,7 +46,11 @@ directement sur ce téléphone — entièrement hors ligne, rien à configurer.<
     <string name="book_not_found">Livre introuvable.</string>
     <string name="book_language_label">Langue</string>
     <string name="book_voice_label">Voix</string>
-    <string name="book_voice_summary">%1$s · %2$s · Paradee-8M-v1.3</string>
+    <string name="book_voice_summary">%1$s · %2$s · %3$s</string>
+    <string name="book_voice_speed_title">Voix et vitesse</string>
+    <string name="book_file_section_title">Fichier du livre audio</string>
+    <string name="book_chapters_title">Chapitres</string>
+    <string name="book_chapters_forged_summary">%1$d chapitres sur %2$d générés</string>
     <string name="book_preview_busy">"  Génération de l\'aperçu…"</string>
     <string name="book_preview_button">"  Aperçu à cette vitesse"</string>
     <string name="book_speed_label">Vitesse : %1$.2f×</string>
@@ -94,9 +98,16 @@ directement sur ce téléphone — entièrement hors ligne, rien à configurer.<
 
     <!-- Settings screen -->
     <string name="settings_language_title">Langue de l\'application</string>
-    <string name="settings_language_caption">Change les menus et les libellés. La langue du livre audio se choisit pour chaque livre.</string>
+    <string name="settings_language_caption">Change les menus et les libellés. La langue par défaut du livre audio se règle ci-dessous.</string>
+    <string name="settings_default_voice_title">Langue et voix par défaut du livre audio</string>
+    <string name="settings_default_voice_caption">Les nouveaux livres, ainsi que ceux encore sur le réglage anglais par défaut (af_heart), utilisent cette langue et cette voix. Une voix choisie sur la page d\'un livre est conservée.</string>
+    <string name="settings_default_apply_all">Appliquer à tous les livres</string>
+    <string name="settings_default_apply_all_caption">Remplace la voix de tous les livres de votre bibliothèque, y compris ceux réglés sur une autre langue.</string>
+    <string name="settings_default_applied">Appliqué à %1$d livre(s).</string>
+    <string name="settings_default_applied_none">Tous les livres utilisent déjà cette langue et cette voix.</string>
+    <string name="settings_default_applied_skipped">Appliqué à %1$d livre(s). Le livre en cours de génération conserve sa voix jusqu\'à la fin.</string>
     <string name="settings_engine_title">Moteur</string>
-    <string name="settings_engine_description">Paradee-8M-v1.3 - 8 voix en anglais, hindi, français et espagnol, 24 kHz, intégré à l\'application (aucun téléchargement)</string>
+    <string name="settings_engine_description">Paradee-8M-v1.3 - 8 voix en anglais, hindi, français et espagnol, plus la voix anglaise rapide Paradee v2f_lite, 24 kHz, intégré à l\'application (aucun téléchargement)</string>
     <string name="settings_synthesis_title">Synthèse</string>
     <string name="settings_threads_label">Threads CPU : %1$d</string>
     <string name="settings_threads_description">2 threads est le bon compromis sur les deux appareils mesurés (13,6× le temps réel sur une tablette basse consommation, 59× sur un téléphone Snapdragon 8 Elite) ; davantage de threads n\'ajoutent que de la contention.</string>
@@ -126,7 +137,7 @@ directement sur ce téléphone — entièrement hors ligne, rien à configurer.<
     <string name="settings_allow_background">Autoriser la génération en arrière-plan sans restriction…</string>
     <string name="settings_crash_subject">Rapport de plantage Audiobook NightForge</string>
     <string name="settings_share_crash">Partager le rapport de plantage</string>
-    <string name="settings_about">Audiobook NightForge %1$s — transforme des livres EPUB/TXT/Markdown/PDF en chapitres .ogg/.m4a/.wav entièrement hors ligne grâce à Paradee-8M-v1.3 (huit voix en anglais, hindi, français et espagnol, 24 kHz). La génération s\'exécute en arrière-plan et peut être limitée à l\'état de charge pour ne jamais solliciter votre batterie.</string>
+    <string name="settings_about">Audiobook NightForge %1$s — transforme des livres EPUB/TXT/Markdown/PDF en chapitres .ogg/.m4a/.wav entièrement hors ligne grâce à Paradee-8M-v1.3 (huit voix en anglais, hindi, français et espagnol, 24 kHz) et à la voix anglaise rapide Paradee v2f_lite. La génération s\'exécute en arrière-plan et peut être limitée à l\'état de charge pour ne jamais solliciter votre batterie.</string>
     <string name="voice_label_af_heart">Femme américaine · voix phare</string>
     <string name="voice_label_bf_isabella">Femme britannique</string>
     <string name="voice_label_am_puck">Homme américain · enjoué</string>
@@ -135,6 +146,7 @@ directement sur ce téléphone — entièrement hors ligne, rien à configurer.<
     <string name="voice_label_hm_omega">Homme hindi</string>
     <string name="voice_label_ff_siwis">Femme française</string>
     <string name="voice_label_em_alex">Homme espagnol</string>
+    <string name="voice_label_heart_fast">Femme américaine · Heart v2 (rapide)</string>
     <string name="book_voice_locked">La voix et la vitesse sont verrouillées pendant la génération de ce livre.</string>
     <string name="queue_badge">En file</string>
     <string name="queue_waiting">En file - démarre quand le livre en cours est terminé.</string>
@@ -142,6 +154,20 @@ directement sur ce téléphone — entièrement hors ligne, rien à configurer.<
     <string name="queue_removed_snackbar">Retiré de la file</string>
     <string name="book_queue_audiobook">"  Mettre en file"</string>
     <string name="listen_title">Écouter</string>
+    <string name="listen_now_playing">Lecture en cours</string>
+    <string name="listen_box_caption">Écoutez en direct, suivez le texte ou créez un fichier de livre audio.</string>
+    <string name="listen_option_live">Écouter le livre audio</string>
+    <string name="listen_option_live_desc">Audio en direct dans l\'app — aucun fichier nécessaire</string>
+    <string name="listen_option_read">Écouter et lire</string>
+    <string name="listen_option_read_desc">Audio en direct avec le texte à l\'écran</string>
+    <string name="listen_option_file">Créer le livre audio (fichier)</string>
+    <string name="listen_option_file_desc">Générez des chapitres à conserver et à exporter</string>
+    <string name="listen_option_file_continue">Continuer la création du livre audio (fichier)</string>
+    <string name="listen_option_file_running">Création du livre audio… %1$d%%</string>
+    <string name="listen_option_file_queued">En file — en attente de création</string>
+    <string name="listen_option_file_complete">Livre audio prêt ✓</string>
+    <string name="listen_option_file_desc_running">La progression et Arrêter se trouvent dans la section Fichier du livre audio ci-dessous.</string>
+    <string name="listen_option_file_desc_complete">Prêt à être exporté ci-dessous.</string>
     <string name="listen_now">Écouter maintenant</string>
     <string name="listen_resume">Reprendre · chapitre %1$d · %2$s</string>
     <string name="listen_start_over">Écouter depuis le début</string>

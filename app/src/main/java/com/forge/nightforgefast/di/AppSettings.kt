@@ -20,6 +20,21 @@ class AppSettings(context: Context) {
     private val _numThreads = MutableStateFlow(prefs.getInt(KEY_THREADS, 2))
     val numThreads: StateFlow<Int> = _numThreads.asStateFlow()
 
+    // Default audiobook language & voice, picked in Settings. New imports use
+    // it, and books still on the stock English default (af_heart) adopt it on
+    // startup. Validated against the bundled voices, so a removed/unknown name
+    // falls back to the stock voice instead of poisoning the library.
+    private val _defaultVoice = MutableStateFlow(
+        com.forge.nightforgefast.tts.ParadeeVoices
+            .byName(prefs.getString(KEY_DEFAULT_VOICE, null)).name
+    )
+    val defaultVoice: StateFlow<String> = _defaultVoice.asStateFlow()
+    fun setDefaultVoice(v: String) {
+        val name = com.forge.nightforgefast.tts.ParadeeVoices.byName(v).name
+        prefs.edit().putString(KEY_DEFAULT_VOICE, name).apply()
+        _defaultVoice.value = name
+    }
+
     // Apple-style chapter track in single-file .m4b exports. Some vendor media
     // stacks native-abort on timed-text tracks (uncatchable), so users can force
     // legacy-chapters-only. Default: on.
@@ -105,5 +120,6 @@ class AppSettings(context: Context) {
         const val KEY_KEEP_SCREEN_AWAKE = "keep_screen_awake"   // legacy boolean, migrated
         const val KEY_FORGE_SCREEN = "forge_screen"
         const val KEY_APPLE_CHAPTERS = "apple_chapters"
+        const val KEY_DEFAULT_VOICE = "default_voice"
     }
 }

@@ -23,10 +23,12 @@ import java.util.Locale
  * its own punctuation pause and its own sentence-start pitch easing.
  *
  * Voices map 1:1 to [ParadeeVoices]: `af_heart`, `bf_isabella`, `am_puck`,
- * `bm_fable` (English US/UK), `hf_alpha`, `hm_omega` (Hindi), `ff_siwis`
- * (French), `em_alex` (Spanish). `request.speechRate` (100 = normal) is mapped
- * onto the model's speed parameter, clamped to 0.5x-2.0x; pitch is not applied
- * yet (the model has no pitch input).
+ * `bm_fable`, `heart_fast` (English US/UK; `heart_fast` is the fast
+ * Paradee v2f_lite voice), `hf_alpha`, `hm_omega` (Hindi), `ff_siwis`
+ * (French), `em_alex` (Spanish). `heart_fast` is US English, like `af_heart`.
+ * `request.speechRate` (100 = normal) is mapped onto the model's speed
+ * parameter, clamped to 0.5x-2.0x; pitch is not applied yet (the model has no
+ * pitch input).
  *
  * TextToSpeechService calls [onSynthesizeText] on its own single synthesis
  * thread and requires the callback to be used synchronously inside that call

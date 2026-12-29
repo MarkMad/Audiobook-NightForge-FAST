@@ -22,15 +22,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.forge.nightforgefast.R
+import com.forge.nightforgefast.conversion.ConversionState
+import com.forge.nightforgefast.g2p.SpeechLanguage
 import com.forge.nightforgefast.di.LocalAppContainer
 import com.forge.nightforgefast.di.UiLanguage
+import com.forge.nightforgefast.tts.ParadeeVoices
 
 @Composable
 fun SettingsScreen() {
@@ -38,6 +43,8 @@ fun SettingsScreen() {
     val threads by container.settings.numThreads.collectAsState()
     val charging by container.settings.requireCharging.collectAsState()
     val uiLanguage by container.settings.uiLanguage.collectAsState()
+    val defaultVoice by container.settings.defaultVoice.collectAsState()
+    val conversion by container.conversion.state.collectAsState()
     val context = LocalContext.current
 
     Column(
@@ -71,6 +78,117 @@ fun SettingsScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        // ---- default audiobook language & voice (issue #4) ----
+        // New imports use this, and books still on the stock English voice adopt
+        // it when the library loads. Changing the default here also adopts it
+        // immediately for those stock books so the change shows on next open.
+        val selectedDefault = ParadeeVoices.byName(defaultVoice)
+        val defaultLanguage = selectedDefault.language
+        // A book forging right now already snapshotted its voice: don't relabel
+        // it mid-render (its audio would disagree with the book page).
+        val forgingBookId = (conversion as? ConversionState.Running)?.bookId
+        var applyMessage by remember { mutableStateOf<String?>(null) }
+        val changeDefault: (String) -> Unit = { name ->
+            container.settings.setDefaultVoice(name)
+            container.library.adoptDefaultVoice(name, skipBookId = forgingBookId)
+            applyMessage = null
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text(stringResource(R.string.settings_default_voice_title), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.settings_default_voice_caption),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.book_language_label), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SpeechLanguage.entries.forEach { lang ->
+                        ForgeChip(
+                            selected = defaultLanguage == lang,
+                            // Picking a language selects its first voice. Tapping
+                            // the already-selected language is a no-op so it can't
+                            // silently reset e.g. the fast English voice to af_heart.
+                            onClick = {
+                                if (defaultLanguage != lang) {
+                                    changeDefault(ParadeeVoices.defaultFor(lang).name)
+                                }
+                            },
+                            label = lang.nativeName,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.book_voice_label), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ParadeeVoices.forLanguage(defaultLanguage).forEach { v ->
+                        ForgeChip(
+                            selected = selectedDefault.name == v.name,
+                            onClick = { changeDefault(v.name) },
+                            label = v.name,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(
+                        R.string.book_voice_summary,
+                        stringResource(selectedDefault.labelRes),
+                        defaultLanguage.nativeName,
+                        selectedDefault.modelLabel,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.settings_default_apply_all_caption),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = {
+                        val target = container.settings.defaultVoice.value
+                        // The book being forged, if any, keeps its current voice
+                        // for this run; tell the user when that leaves one out.
+                        val skipped = forgingBookId?.takeIf { container.library.book(it)?.voice != target }
+                        val changed = container.library.applyVoiceToAll(target, skipBookId = forgingBookId)
+                        applyMessage = when {
+                            changed == 0 && skipped == null ->
+                                context.getString(R.string.settings_default_applied_none)
+                            skipped != null ->
+                                context.getString(R.string.settings_default_applied_skipped, changed)
+                            else ->
+                                context.getString(R.string.settings_default_applied, changed)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.settings_default_apply_all))
+                }
+                applyMessage?.let { msg ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
 

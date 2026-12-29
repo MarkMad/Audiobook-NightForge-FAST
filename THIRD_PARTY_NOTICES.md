@@ -6,6 +6,7 @@ with portions derived from Audiobook NightForge (MIT). It builds on these open-s
 | Component | License | Use |
 |---|---|---|
 | [Paradee-8M-v1.3](https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3) | Apache-2.0 | Neural TTS model bundled in the APK (`assets/paradee/`) |
+| [Paradee v2f_lite](https://mesmer.tools/paradee/onnx/) (MesmerTools) | Apache-2.0 | Single-voice fast English TTS model bundled in the APK (`assets/paradee2/`, voice `heart_fast`); a rebuild of Paradee-8M |
 | [Paradee G2P](https://github.com/sahilmahendrakar/paradee) | Apache-2.0 | OOV grapheme-to-phoneme ONNX model (`assets/g2p/g2p.onnx`, word lists) |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | Apache-2.0 | Paradee's teacher model (not redistributed) |
 | [misaki](https://github.com/hexgrad/misaki) | Apache-2.0 | English G2P pipeline design and US English lexicon (`assets/g2p/lexicon.tsv`) |
@@ -22,5 +23,9 @@ Validation-time-only tools (spaCy, misaki, num2words) are listed in
 
 The full Apache License 2.0 text that covers the Apache-2.0 components above is
 included in [`licenses/APACHE-2.0.txt`](licenses/APACHE-2.0.txt). The bundled
-Paradee model is redistributed unmodified as published by its author
+Paradee-8M-v1.3 model is redistributed unmodified as published by its author
 (`onnx/paradee_int8.onnx`, the int8 quantization shipped on Hugging Face).
+The bundled Paradee v2f_lite model is redistributed unmodified as published by
+MesmerTools (`https://mesmer.tools/paradee/onnx/paradee_v2f_lite.onnx`,
+SHA-256 `35a9dd81e2ac0d52e14786a35935f6e4183dc9dd3b63b168831be2eefba5121d`);
+see `app/src/main/assets/paradee2/README.txt` for its provenance and credits.

@@ -46,7 +46,11 @@ directamente en este teléfono: totalmente sin conexión, sin nada que configura
     <string name="book_not_found">Libro no encontrado.</string>
     <string name="book_language_label">Idioma</string>
     <string name="book_voice_label">Voz</string>
-    <string name="book_voice_summary">%1$s · %2$s · Paradee-8M-v1.3</string>
+    <string name="book_voice_summary">%1$s · %2$s · %3$s</string>
+    <string name="book_voice_speed_title">Voz y velocidad</string>
+    <string name="book_file_section_title">Archivo del audiolibro</string>
+    <string name="book_chapters_title">Capítulos</string>
+    <string name="book_chapters_forged_summary">%1$d de %2$d capítulos forjados</string>
     <string name="book_preview_busy">"  Generando vista previa…"</string>
     <string name="book_preview_button">"  Probar esta velocidad"</string>
     <string name="book_speed_label">Velocidad: %1$.2f×</string>
@@ -94,9 +98,16 @@ directamente en este teléfono: totalmente sin conexión, sin nada que configura
 
     <!-- Pantalla de ajustes -->
     <string name="settings_language_title">Idioma de la app</string>
-    <string name="settings_language_caption">Cambia los menús y las etiquetas. El idioma del audiolibro se elige para cada libro.</string>
+    <string name="settings_language_caption">Cambia los menús y las etiquetas. El idioma predeterminado del audiolibro se elige abajo.</string>
+    <string name="settings_default_voice_title">Idioma y voz predeterminados del audiolibro</string>
+    <string name="settings_default_voice_caption">Los libros nuevos, y los que siguen en el valor predeterminado inglés de fábrica (af_heart), usan este idioma y esta voz. La voz elegida en la página de un libro se conserva.</string>
+    <string name="settings_default_apply_all">Aplicar a todos los libros</string>
+    <string name="settings_default_apply_all_caption">Cambia la voz de todos los libros de tu biblioteca, incluidos los configurados en otro idioma.</string>
+    <string name="settings_default_applied">Aplicado a %1$d libro(s).</string>
+    <string name="settings_default_applied_none">Todos los libros ya usan este idioma y esta voz.</string>
+    <string name="settings_default_applied_skipped">Aplicado a %1$d libro(s). El libro que se está forjando conserva su voz hasta terminar.</string>
     <string name="settings_engine_title">Motor</string>
-    <string name="settings_engine_description">Paradee-8M-v1.3: 8 voces en inglés, hindi, francés y español, 24 kHz, incluido en la app (sin descarga)</string>
+    <string name="settings_engine_description">Paradee-8M-v1.3: 8 voces en inglés, hindi, francés y español, más la voz inglesa rápida Paradee v2f_lite, 24 kHz, incluido en la app (sin descarga)</string>
     <string name="settings_synthesis_title">Síntesis</string>
     <string name="settings_threads_label">Hilos de CPU: %1$d</string>
     <string name="settings_threads_description">2 hilos es el punto óptimo en ambos dispositivos medidos (13,6× en tiempo real en una tablet de bajo consumo, 59× en un teléfono Snapdragon 8 Elite); más hilos solo añaden contención.</string>
@@ -126,7 +137,7 @@ directamente en este teléfono: totalmente sin conexión, sin nada que configura
     <string name="settings_allow_background">Permitir forja en segundo plano sin restricciones…</string>
     <string name="settings_crash_subject">Informe de fallo de Audiobook NightForge</string>
     <string name="settings_share_crash">Compartir informe de fallo</string>
-    <string name="settings_about">Audiobook NightForge %1$s: forja libros EPUB/TXT/Markdown/PDF en capítulos .ogg/.m4a/.wav totalmente sin conexión con Paradee-8M-v1.3 (ocho voces en inglés, hindi, francés y español, 24 kHz). La forja se ejecuta como trabajo en segundo plano y puede limitarse al estado de carga para que nunca afecte a tu batería.</string>
+    <string name="settings_about">Audiobook NightForge %1$s: forja libros EPUB/TXT/Markdown/PDF en capítulos .ogg/.m4a/.wav totalmente sin conexión con Paradee-8M-v1.3 (ocho voces en inglés, hindi, francés y español, 24 kHz) y la voz inglesa rápida Paradee v2f_lite. La forja se ejecuta como trabajo en segundo plano y puede limitarse al estado de carga para que nunca afecte a tu batería.</string>
     <string name="voice_label_af_heart">Mujer estadounidense · principal</string>
     <string name="voice_label_bf_isabella">Mujer británica</string>
     <string name="voice_label_am_puck">Hombre estadounidense · juguetón</string>
@@ -135,6 +146,7 @@ directamente en este teléfono: totalmente sin conexión, sin nada que configura
     <string name="voice_label_hm_omega">Hombre hindi</string>
     <string name="voice_label_ff_siwis">Mujer francesa</string>
     <string name="voice_label_em_alex">Hombre español</string>
+    <string name="voice_label_heart_fast">Mujer estadounidense · Heart v2 (rápida)</string>
     <string name="book_voice_locked">La voz y la velocidad están bloqueadas mientras se genera este libro.</string>
     <string name="queue_badge">En cola</string>
     <string name="queue_waiting">En cola: comienza cuando termine el libro actual.</string>
@@ -142,6 +154,20 @@ directamente en este teléfono: totalmente sin conexión, sin nada que configura
     <string name="queue_removed_snackbar">Quitado de la cola</string>
     <string name="book_queue_audiobook">"  Poner en cola"</string>
     <string name="listen_title">Escuchar</string>
+    <string name="listen_now_playing">Escuchando ahora</string>
+    <string name="listen_box_caption">Escucha en directo, lee con el texto o crea un archivo de audiolibro.</string>
+    <string name="listen_option_live">Escuchar el audiolibro</string>
+    <string name="listen_option_live_desc">Audio en directo en la app: sin archivo</string>
+    <string name="listen_option_read">Escuchar y leer</string>
+    <string name="listen_option_read_desc">Audio en directo con el texto en pantalla</string>
+    <string name="listen_option_file">Crear audiolibro (archivo)</string>
+    <string name="listen_option_file_desc">Forja capítulos que puedes guardar y exportar</string>
+    <string name="listen_option_file_continue">Continuar creando el audiolibro (archivo)</string>
+    <string name="listen_option_file_running">Forjando audiolibro… %1$d%%</string>
+    <string name="listen_option_file_queued">En cola: esperando para forjar</string>
+    <string name="listen_option_file_complete">Audiolibro listo ✓</string>
+    <string name="listen_option_file_desc_running">El progreso y Detener están en la sección Archivo del audiolibro, abajo.</string>
+    <string name="listen_option_file_desc_complete">Listo para exportar abajo.</string>
     <string name="listen_now">Escuchar ahora</string>
     <string name="listen_resume">Continuar · capítulo %1$d · %2$s</string>
     <string name="listen_start_over">Escuchar desde el principio</string>

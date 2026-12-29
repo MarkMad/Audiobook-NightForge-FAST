@@ -1,12 +1,16 @@
 package com.forge.nightforgefast.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
@@ -26,20 +31,22 @@ import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import com.forge.nightforgefast.ui.components.ForgeChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -59,6 +66,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.forge.nightforgefast.R
@@ -67,6 +75,8 @@ import com.forge.nightforgefast.conversion.ConversionWorker
 import com.forge.nightforgefast.data.model.Book
 import com.forge.nightforgefast.data.model.ChapterStatus
 import com.forge.nightforgefast.di.LocalAppContainer
+import com.forge.nightforgefast.tts.ParadeeVoices
+import com.forge.nightforgefast.ui.components.ForgeChip
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -79,9 +89,9 @@ fun BookDetailScreen(
     // Registered inside the destination so it sits above NavHost's own back
     // handling: system back then asks the same "are you sure?" as the visible
     // arrow instead of popping straight to the library.
-    androidx.activity.compose.BackHandler { onBackRequest() }
+    BackHandler { onBackRequest() }
     val container = LocalAppContainer.current
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val books by container.library.books.collectAsState()
     val book = books.firstOrNull { it.id == bookId }
     val conversion by container.conversion.state.collectAsState()
@@ -93,11 +103,19 @@ fun BookDetailScreen(
         return
     }
 
+    val listenUi by container.realtime.ui.collectAsState()
     val running = (conversion as? ConversionState.Running)?.takeIf { it.bookId == book.id }
     val failed = conversion as? ConversionState.Failed
     val runningElsewhere = (conversion as? ConversionState.Running)?.takeIf { it.bookId != book.id }
     val workState = com.forge.nightforgefast.ui.queue.rememberWorkState(book.id)
     val queued = workState == androidx.work.WorkInfo.State.ENQUEUED
+    val bookComplete = book.chapters.isNotEmpty() &&
+        book.chapters.all { it.status == ChapterStatus.DONE }
+    val listeningThisBook = listenUi.visible && listenUi.bookId == book.id
+    // A run snapshots voice and speed when it starts, so letting them change
+    // mid-render would only mislead.
+    val voiceLocked = running != null
+
     // Human-readable export destination (chosen folder/<Book Title> or the
     // default Music folder), shown before the export buttons and in snackbars.
     val exportDest = remember(exportTree, book.id) {
@@ -139,131 +157,96 @@ fun BookDetailScreen(
         }
     }
 
+    // "Make audiobook (to file)": shared by the Listen box's third option and
+    // the Audiobook file section's forge button (existing enqueue + night-screen
+    // behaviour, including queuing behind a run for another book).
+    val startForge: () -> Unit = {
+        ConversionWorker.enqueue(context, book.id, requireCharging = settings)
+        if (container.settings.forgeScreen.value == "night") {
+            runCatching {
+                context.startActivity(
+                    android.content.Intent(
+                        context,
+                        com.forge.nightforgefast.ui.ForgeNightActivity::class.java,
+                    ).putExtra("bookId", book.id)
+                )
+            }
+        }
+    }
+    val stopForge: () -> Unit = {
+        ConversionWorker.cancel(context, book.id, container.conversion)
+        container.conversion.markUiStopped()
+        snackbarScope.launch { snackbar.showSnackbar(context.getString(R.string.book_stopping_snackbar)) }
+    }
+    // "Listen & Read": start live listening synchronously before navigating, so
+    // ReadAlongScreen's first frame already sees this book playing (it closes
+    // itself otherwise). If this book is already playing, just open it.
+    val openReadAlong: () -> Unit = {
+        val ui = container.realtime.ui.value
+        if (!(ui.visible && ui.bookId == book.id)) {
+            container.realtime.playBook(book)
+        }
+        onOpenReadAlong(book.id)
+    }
+
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+        // ---- book header ------------------------------------------------
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text(book.title, style = MaterialTheme.typography.titleLarge)
-                    if (book.author.isNotBlank()) Text(book.author, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(10.dp))
-
-                    // One bundled model, eight voices in four languages.
-                    // English is the default; picking a language selects its first voice.
-                    // Local state mirrors the book field: library.save() cannot
-                    // trigger recomposition (the repository emits an equal list),
-                    // so the chips must drive their own state like the speed slider.
-                    var voice by remember(book.id) { mutableStateOf(book.voice) }
-                    val selectedVoice = com.forge.nightforgefast.tts.ParadeeVoices.byName(voice)
-                    // A run snapshots voice and speed when it starts, so letting
-                    // them change mid-render would only mislead.
-                    val voiceLocked = running != null
-                    Text(stringResource(R.string.book_language_label), style = MaterialTheme.typography.bodyMedium)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        com.forge.nightforgefast.g2p.SpeechLanguage.entries.forEach { lang ->
-                            ForgeChip(
-                                selected = selectedVoice.language == lang,
-                                enabled = !voiceLocked,
-                                onClick = {
-                                    voice = com.forge.nightforgefast.tts.ParadeeVoices
-                                        .defaultFor(lang).name
-                                    book.voice = voice
-                                    container.library.save(book)
-                                },
-                                label = lang.nativeName,
-                            )
-                        }
+                    if (book.author.isNotBlank()) {
+                        Text(book.author, style = MaterialTheme.typography.bodyMedium)
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(stringResource(R.string.book_voice_label), style = MaterialTheme.typography.bodyMedium)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        com.forge.nightforgefast.tts.ParadeeVoices
-                            .forLanguage(selectedVoice.language)
-                            .forEach { v ->
-                                ForgeChip(
-                                    selected = voice == v.name,
-                                    enabled = !voiceLocked,
-                                    onClick = {
-                                        voice = v.name
-                                        book.voice = voice
-                                        container.library.save(book)
-                                    },
-                                    label = v.name,
-                                )
-                            }
-                    }
-                    if (voiceLocked) {
-                        Text(
-                            stringResource(R.string.book_voice_locked),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    Text(
-                        stringResource(
-                            R.string.book_voice_summary,
-                            stringResource(selectedVoice.labelRes),
-                            selectedVoice.language.nativeName,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    Spacer(Modifier.height(6.dp))
-                    var previewBusy by remember { mutableStateOf(false) }
-                    OutlinedButton(
-                        enabled = !previewBusy,
-                        onClick = {
-                            previewBusy = true
-                            snackbarScope.launch {
-                                val err = container.previewVoice(book)
-                                previewBusy = false
-                                if (err != null) snackbar.showSnackbar(err)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                        Text(
-                            if (previewBusy) stringResource(R.string.book_preview_busy)
-                            else stringResource(R.string.book_preview_button)
-                        )
-                    }
-
-                    Spacer(Modifier.height(6.dp))
-                    var speed by remember(book.id) { mutableFloatStateOf(book.speed) }
-                    Text(stringResource(R.string.book_speed_label, speed), style = MaterialTheme.typography.bodySmall)
-                    Slider(
-                        enabled = !voiceLocked,
-                        value = speed,
-                        onValueChange = {
-                            speed = it
-                            book.speed = it // live write-through so any recomposition agrees
-                        },
-                        onValueChangeFinished = { container.library.save(book) },
-                        valueRange = 0.5f..2.0f,
-                    )
-
-                    // ---- live listening: synthesize and play without forging ----
-                    Spacer(Modifier.height(10.dp))
-                    val listenUi by container.realtime.ui.collectAsState()
-                    val listeningThisBook = listenUi.visible && listenUi.bookId == book.id
-                    Text(stringResource(R.string.listen_title), style = MaterialTheme.typography.bodyMedium)
-                    if (listeningThisBook) {
+                    if (book.chapters.isNotEmpty()) {
                         Spacer(Modifier.height(4.dp))
+                        Text(
+                            stringResource(
+                                R.string.book_chapters_forged_summary,
+                                book.doneCount,
+                                book.chapters.size,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        // ---- prominent Listen box: the three ways to enjoy the book ----
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Filled.Headphones,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(
+                                if (listeningThisBook) R.string.listen_now_playing else R.string.listen_title
+                            ),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    }
+
+                    if (listeningThisBook) {
+                        // Live listening for this book: position, transport,
+                        // inline read-along, full screen and Stop all stay here.
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             stringResource(
                                 R.string.listen_chapter_line,
@@ -283,12 +266,25 @@ fun BookDetailScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        listenUi.error?.let { err ->
+                            Text(
+                                err,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { container.realtime.skipChapter(-1) }) {
-                                Icon(Icons.Filled.SkipPrevious, contentDescription = stringResource(R.string.listen_prev_chapter))
+                                Icon(
+                                    Icons.Filled.SkipPrevious,
+                                    contentDescription = stringResource(R.string.listen_prev_chapter),
+                                )
                             }
                             IconButton(onClick = { container.realtime.skipSentence(-1) }) {
-                                Icon(Icons.Filled.FastRewind, contentDescription = stringResource(R.string.listen_prev_sentence))
+                                Icon(
+                                    Icons.Filled.FastRewind,
+                                    contentDescription = stringResource(R.string.listen_prev_sentence),
+                                )
                             }
                             FilledIconButton(onClick = { container.realtime.toggle() }) {
                                 Icon(
@@ -299,10 +295,16 @@ fun BookDetailScreen(
                                 )
                             }
                             IconButton(onClick = { container.realtime.skipSentence(1) }) {
-                                Icon(Icons.Filled.FastForward, contentDescription = stringResource(R.string.listen_next_sentence))
+                                Icon(
+                                    Icons.Filled.FastForward,
+                                    contentDescription = stringResource(R.string.listen_next_sentence),
+                                )
                             }
                             IconButton(onClick = { container.realtime.skipChapter(1) }) {
-                                Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.listen_next_chapter))
+                                Icon(
+                                    Icons.Filled.SkipNext,
+                                    contentDescription = stringResource(R.string.listen_next_chapter),
+                                )
                             }
                         }
                         // Read-along: the chapter text, following the sentence
@@ -372,37 +374,245 @@ fun BookDetailScreen(
                             Text(stringResource(R.string.listen_stop))
                         }
                     } else {
-                        val resumable = book.resumeCharOffset > 0 || book.resumeChapter > 0 || book.resumeMs > 0
+                        Text(
+                            stringResource(R.string.listen_box_caption),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        val resumable =
+                            book.resumeCharOffset > 0 || book.resumeChapter > 0 || book.resumeMs > 0
+
+                        // Option 1: Listen audiobook (live listening, no file needed).
                         Button(
                             onClick = { container.realtime.playBook(book) },
                             modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                         ) {
                             Icon(Icons.Filled.Headphones, contentDescription = null)
-                            Text(
-                                if (resumable) {
-                                    stringResource(
-                                        R.string.listen_resume,
-                                        book.resumeChapter + 1,
-                                        fmtDur(book.resumeMs),
-                                    )
-                                } else {
-                                    stringResource(R.string.listen_now)
-                                }
-                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    if (resumable) {
+                                        stringResource(
+                                            R.string.listen_resume,
+                                            book.resumeChapter + 1,
+                                            fmtDur(book.resumeMs),
+                                        )
+                                    } else {
+                                        stringResource(R.string.listen_option_live)
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                                Text(
+                                    stringResource(R.string.listen_option_live_desc),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LocalContentColor.current.copy(alpha = 0.85f),
+                                )
+                            }
                         }
                         if (resumable) {
                             TextButton(onClick = { container.realtime.playBook(book, 0, 0) }) {
                                 Text(stringResource(R.string.listen_start_over))
                             }
+                        } else {
+                            Spacer(Modifier.height(8.dp))
+                        }
+
+                        // Option 2: Listen & Read (live audio + full-screen read-along).
+                        FilledTonalButton(
+                            onClick = openReadAlong,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        ) {
+                            Icon(Icons.Filled.MenuBook, contentDescription = null)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.listen_option_read),
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                                Text(
+                                    stringResource(R.string.listen_option_read_desc),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LocalContentColor.current.copy(alpha = 0.85f),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+
+                        // Option 3: Make audiobook (to file) - reflects queued /
+                        // running / complete so the state is visible right here;
+                        // progress, Stop and export live in the card below.
+                        val fileLabel = when {
+                            running != null && running.chapterIndex < 0 ->
+                                stringResource(R.string.forge_starting_engine)
+                            running != null -> stringResource(
+                                R.string.listen_option_file_running,
+                                (running.overallFraction * 100f).toInt().coerceIn(0, 100),
+                            )
+                            queued -> stringResource(R.string.listen_option_file_queued)
+                            bookComplete -> stringResource(R.string.listen_option_file_complete)
+                            book.doneCount > 0 -> stringResource(R.string.listen_option_file_continue)
+                            else -> stringResource(R.string.listen_option_file)
+                        }
+                        val fileDesc = when {
+                            running != null -> stringResource(R.string.listen_option_file_desc_running)
+                            queued -> stringResource(R.string.queue_waiting)
+                            bookComplete -> stringResource(R.string.listen_option_file_desc_complete)
+                            else -> stringResource(R.string.listen_option_file_desc)
+                        }
+                        FilledTonalButton(
+                            onClick = startForge,
+                            enabled = running == null && !queued && !bookComplete,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        ) {
+                            Icon(
+                                if (bookComplete) Icons.Filled.CheckCircle else Icons.Filled.Save,
+                                contentDescription = null,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(fileLabel, style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    fileDesc,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LocalContentColor.current.copy(alpha = 0.85f),
+                                )
+                            }
                         }
                     }
+                }
+            }
+        }
 
+        // ---- Voice & speed (own card) ----------------------------------
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.book_voice_speed_title), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+
+                    // One bundled model family, nine voices in four languages
+                    // (English also has the fast v2f_lite voice). English is the
+                    // default; picking a language selects its first voice.
+                    // Local state mirrors the book field: library.save() cannot
+                    // trigger recomposition (the repository emits an equal list),
+                    // so the chips must drive their own state like the speed slider.
+                    var voice by remember(book.id) { mutableStateOf(book.voice) }
+                    val selectedVoice = ParadeeVoices.byName(voice)
+                    // A real change here is the user picking this book's voice, so
+                    // pin it: it must not be swept along by a later default change
+                    // or startup adoption (even when the pick is the stock
+                    // af_heart while the Settings default is another language).
+                    val chooseVoice: (String) -> Unit = { name ->
+                        val changed = book.voice != name
+                        voice = name
+                        book.voice = name
+                        if (changed) book.voiceExplicit = true
+                        container.library.save(book)
+                    }
+                    Text(stringResource(R.string.book_language_label), style = MaterialTheme.typography.bodyMedium)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        com.forge.nightforgefast.g2p.SpeechLanguage.entries.forEach { lang ->
+                            ForgeChip(
+                                selected = selectedVoice.language == lang,
+                                enabled = !voiceLocked,
+                                onClick = { chooseVoice(ParadeeVoices.defaultFor(lang).name) },
+                                label = lang.nativeName,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.book_voice_label), style = MaterialTheme.typography.bodyMedium)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ParadeeVoices.forLanguage(selectedVoice.language).forEach { v ->
+                            ForgeChip(
+                                selected = voice == v.name,
+                                enabled = !voiceLocked,
+                                onClick = { chooseVoice(v.name) },
+                                label = v.name,
+                            )
+                        }
+                    }
+                    if (voiceLocked) {
+                        Text(
+                            stringResource(R.string.book_voice_locked),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Text(
+                        stringResource(
+                            R.string.book_voice_summary,
+                            stringResource(selectedVoice.labelRes),
+                            selectedVoice.language.nativeName,
+                            selectedVoice.modelLabel,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Spacer(Modifier.height(6.dp))
+                    var previewBusy by remember { mutableStateOf(false) }
+                    OutlinedButton(
+                        enabled = !previewBusy,
+                        onClick = {
+                            previewBusy = true
+                            snackbarScope.launch {
+                                val err = container.previewVoice(book)
+                                previewBusy = false
+                                if (err != null) snackbar.showSnackbar(err)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                        Text(
+                            if (previewBusy) stringResource(R.string.book_preview_busy)
+                            else stringResource(R.string.book_preview_button)
+                        )
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    var speed by remember(book.id) { mutableFloatStateOf(book.speed) }
+                    Text(stringResource(R.string.book_speed_label, speed), style = MaterialTheme.typography.bodySmall)
+                    Slider(
+                        enabled = !voiceLocked,
+                        value = speed,
+                        onValueChange = {
+                            speed = it
+                            book.speed = it // live write-through so any recomposition agrees
+                        },
+                        onValueChangeFinished = { container.library.save(book) },
+                        valueRange = 0.5f..2.0f,
+                    )
+                }
+            }
+        }
+
+        // ---- Audiobook file: forge progress / queue / export / m4b -------
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.book_file_section_title), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         stringResource(R.string.book_forging_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-
                     Spacer(Modifier.height(12.dp))
                     failed?.let {
                         Card(Modifier.fillMaxWidth()) {
@@ -432,12 +642,9 @@ fun BookDetailScreen(
                                 Spacer(Modifier.width(10.dp))
                                 Text(stringResource(R.string.forge_starting_engine), style = MaterialTheme.typography.bodySmall)
                             }
+                            Spacer(Modifier.height(6.dp))
                             Button(
-                                onClick = {
-                                    ConversionWorker.cancel(context, book.id, container.conversion)
-                                    container.conversion.markUiStopped()
-                                    snackbarScope.launch { snackbar.showSnackbar(context.getString(R.string.book_stopping_snackbar)) }
-                                },
+                                onClick = stopForge,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Icon(Icons.Filled.Pause, contentDescription = stringResource(R.string.book_stop_cd))
@@ -460,12 +667,9 @@ fun BookDetailScreen(
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                             )
+                            Spacer(Modifier.height(6.dp))
                             Button(
-                                onClick = {
-                                    ConversionWorker.cancel(context, book.id, container.conversion)
-                                    container.conversion.markUiStopped()
-                                    snackbarScope.launch { snackbar.showSnackbar(context.getString(R.string.book_stopping_snackbar)) }
-                                },
+                                onClick = stopForge,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Icon(Icons.Filled.Pause, contentDescription = stringResource(R.string.book_stop_cd))
@@ -473,8 +677,6 @@ fun BookDetailScreen(
                             }
                         }
                         else -> {
-                            val bookComplete = book.chapters.isNotEmpty() &&
-                                book.chapters.all { it.status == com.forge.nightforgefast.data.model.ChapterStatus.DONE }
                             if (queued) {
                                 Text(
                                     stringResource(R.string.queue_waiting),
@@ -495,19 +697,7 @@ fun BookDetailScreen(
                             }
                             Button(
                                 enabled = !bookComplete && !queued,
-                                onClick = {
-                                    ConversionWorker.enqueue(context, bookId!!, requireCharging = settings)
-                                if (container.settings.forgeScreen.value == "night") {
-                                    runCatching {
-                                        context.startActivity(
-                                            android.content.Intent(
-                                                context,
-                                                com.forge.nightforgefast.ui.ForgeNightActivity::class.java,
-                                            ).putExtra("bookId", bookId)
-                                        )
-                                    }
-                                }
-                                },
+                                onClick = startForge,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.book_start_cd))
@@ -670,6 +860,13 @@ fun BookDetailScreen(
             }
         }
 
+        item {
+            Text(
+                stringResource(R.string.book_chapters_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+            )
+        }
         items(book.chapters, key = { it.index }) { ch ->
             val renderPct = (conversion as? ConversionState.Running)
                 ?.takeIf { it.bookId == book.id && it.chapterIndex == ch.index }

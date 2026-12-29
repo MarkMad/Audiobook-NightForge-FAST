@@ -16,8 +16,8 @@ android {
         applicationId = "com.forge.nightforgefast"
         minSdk = 29
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.2.1"
+        versionCode = 12
+        versionName = "1.2.2"
 
         // RedMagic 10S Pro and effectively all modern devices are arm64.
         // Add "x86_64" here if you want emulator support (requires matching .so files).
@@ -76,7 +76,7 @@ android {
         create("beta") {
             initWith(getByName("release"))
             applicationIdSuffix = ".beta"
-            versionNameSuffix = "-beta7"
+            versionNameSuffix = "-beta8"
             if (ksProps.getProperty("storeFile") != null) {
                 signingConfig = signingConfigs.getByName("release")
             }

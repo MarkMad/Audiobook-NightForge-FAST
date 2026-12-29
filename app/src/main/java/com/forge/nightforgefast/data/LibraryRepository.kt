@@ -17,7 +17,16 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.UUID
 
-class LibraryRepository(private val context: Context) {
+class LibraryRepository(
+    private val context: Context,
+    /**
+     * The voice new imports start on, and the one stock-voice books adopt when
+     * the user changes the default in Settings. Defaults to the stock English
+     * voice so existing callers/tests of `LibraryRepository(context)` keep
+     * working; AppContainer wires this to `settings.defaultVoice`.
+     */
+    private val defaultVoiceProvider: () -> String = { STOCK_VOICE },
+) {
 
     @PublishedApi internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -30,14 +39,72 @@ class LibraryRepository(private val context: Context) {
 
     @Synchronized
     fun reload() {
+        val defaultVoice = defaultVoiceProvider().ifBlank { STOCK_VOICE }
         _books.value = root.listFiles { f -> f.isDirectory }
             ?.mapNotNull { dir ->
                 runCatching {
                     json.decodeFromString<Book>(File(dir, "book.json").readText())
                 }.getOrNull()
             }
+            ?.map { book ->
+                // A book still on the stock English voice has never had a voice
+                // chosen for it: let it follow the default picked in Settings.
+                // Books on any other voice are explicit choices and stay put.
+                if (shouldAdoptDefaultVoice(book.voice, defaultVoice, book.voiceExplicit)) {
+                    book.voice = defaultVoice
+                    runCatching {
+                        val dir = dirFor(book.id).apply { mkdirs() }
+                        File(dir, "book.json").writeText(json.encodeToString(Book.serializer(), book))
+                    }
+                }
+                book
+            }
             ?.sortedByDescending { it.importedAtEpochMs }
             ?: emptyList()
+    }
+
+    /**
+     * Settings default changed to [voice]: books still on the stock English
+     * voice adopt it immediately (so their pages show it on next open), while
+     * books with an explicit voice are left alone. [skipBookId] protects a book
+     * that is forging right now - its run already snapshotted the old voice, so
+     * changing it mid-render would make the label disagree with the audio.
+     * Returns how many books were updated.
+     */
+    @Synchronized
+    fun adoptDefaultVoice(voice: String, skipBookId: String? = null): Int {
+        if (voice.isBlank() || voice == STOCK_VOICE) return 0
+        var changed = 0
+        _books.value.toList().forEach { book ->
+            if (book.id != skipBookId && !book.voiceExplicit && book.voice == STOCK_VOICE) {
+                book.voice = voice
+                save(book)
+                changed++
+            }
+        }
+        return changed
+    }
+
+    /**
+     * Settings "Apply to all books": set every existing book's voice to
+     * [voice], overriding per-book choices. Any per-book pin is cleared so the
+     * books count as "using the default" again. [skipBookId] protects a book
+     * that is forging right now (see [adoptDefaultVoice]). Returns how many
+     * books were updated.
+     */
+    @Synchronized
+    fun applyVoiceToAll(voice: String, skipBookId: String? = null): Int {
+        if (voice.isBlank()) return 0
+        var changed = 0
+        _books.value.toList().forEach { book ->
+            if (book.id != skipBookId && (book.voice != voice || book.voiceExplicit)) {
+                book.voice = voice
+                book.voiceExplicit = false
+                save(book)
+                changed++
+            }
+        }
+        return changed
     }
 
     fun book(id: String?): Book? = _books.value.firstOrNull { it.id == id }
@@ -131,6 +198,7 @@ class LibraryRepository(private val context: Context) {
                 chapters = parsed.chapters.mapIndexed { i, ch ->
                     Chapter(index = i, title = ch.title, text = ch.text)
                 },
+                voice = defaultVoiceProvider().ifBlank { STOCK_VOICE },
             )
             save(book)
             reload()
@@ -149,4 +217,24 @@ class LibraryRepository(private val context: Context) {
     private fun queryDisplayName(uri: Uri): String? =
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+
+    companion object {
+        /** Stock English voice every book starts on; the Settings default replaces it. */
+        const val STOCK_VOICE = "af_heart"
+
+        /**
+         * True when a book's current voice is still the stock English default
+         * and should follow the user's default picked in Settings. A book on any
+         * other voice is an explicit choice and is left alone, and so is a book
+         * whose voice was picked on its own page ([explicit] = true) even if it
+         * happens to be `af_heart`. Pure so the rule can be unit-tested without
+         * Android.
+         */
+        fun shouldAdoptDefaultVoice(
+            currentVoice: String,
+            defaultVoice: String,
+            explicit: Boolean = false,
+        ): Boolean = !explicit && currentVoice == STOCK_VOICE &&
+            defaultVoice.isNotBlank() && defaultVoice != STOCK_VOICE
+    }
 }

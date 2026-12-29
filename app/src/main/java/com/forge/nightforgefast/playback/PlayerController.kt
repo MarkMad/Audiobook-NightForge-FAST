@@ -22,6 +22,8 @@ class PlayerController(
     context: Context,
     private val library: LibraryRepository,
 ) {
+    private val appContext = context.applicationContext
+
     data class PlayerUi(
         val visible: Boolean = false,
         val playing: Boolean = false,
@@ -36,7 +38,7 @@ class PlayerController(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var positionTicker: kotlinx.coroutines.Job? = null
 
-    private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext).build()
+    private val player: ExoPlayer = ExoPlayer.Builder(appContext).build()
 
     private val _ui = MutableStateFlow(PlayerUi())
     val ui: StateFlow<PlayerUi> = _ui.asStateFlow()
@@ -82,13 +84,30 @@ class PlayerController(
             chapterIndex = playlistChapters[startListPos],
         )
         startPositionTicker()
+        PlaybackNotificationService.start(appContext)
     }
 
     fun togglePlayPause() {
         if (player.isPlaying) player.pause() else player.play()
     }
 
-    fun seekTo(positionMs: Long) = player.seekTo(positionMs)
+    fun seekTo(positionMs: Long) {
+        val target = positionMs.coerceAtLeast(0L)
+        player.seekTo(target)
+        // Mirror immediately so the mini player slider and media controls do
+        // not snap back while waiting for the position ticker.
+        if (_ui.value.visible) _ui.value = _ui.value.copy(positionMs = target)
+    }
+
+    /** Seeks the current chapter by [deltaMs], clamped to 0..chapter duration. */
+    fun seekRelative(deltaMs: Long) {
+        if (!_ui.value.visible) return
+        val duration = player.duration
+        val upper = if (duration > 0L) duration else Long.MAX_VALUE
+        val target = (player.currentPosition.coerceAtLeast(0L) + deltaMs).coerceIn(0L, upper)
+        player.seekTo(target)
+        _ui.value = _ui.value.copy(positionMs = target)
+    }
 
     fun next() {
         if (player.hasNextMediaItem()) player.seekToNextMediaItem()

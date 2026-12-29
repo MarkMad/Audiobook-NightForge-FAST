@@ -60,11 +60,12 @@ app/src/main/java/com/forge/nightforgefast/
   data/         library repository, book model, EPUB/TXT/PDF parsers
   di/           hand-rolled container + settings
   g2p/          text -> misaki-style phonemes (Kotlin port + lexicon assets)
-  playback/     Media3 player + live listening (RealtimePlayerController)
-  tts/          Paradee ONNX engine (ONNX Runtime Android)
+  playback/     Media3 player + live listening (RealtimePlayerController) + media notification service
+  tts/          Paradee ONNX engine (ONNX Runtime Android) — v1.3 (8 voices) + v2f_lite fast English
   ui/           Compose screens, language picker, night-forge screen, mini player
   probe/        adb-only developer probe
 app/src/main/assets/
-  paradee/      Paradee-8M-v1.3 int8 ONNX graph + phoneme vocab
+  paradee/      Paradee-8M-v1.3 int8 ONNX graph (8 voices) + phoneme vocab
+  paradee2/     Paradee v2f_lite single-voice fast English graph (voice heart_fast, 2.6 MB)
   g2p/          English/Hindi/French/Spanish lexicon data + OOV G2P model
 ```
