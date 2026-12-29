@@ -564,3 +564,20 @@ fixed earlier; stable v1.2.1 untouched). Three teammates worked on disjoint scop
   4c2c61966d32ba3b5bddba811a201e2bce4bda8e42a86f20cfe3e7c83e146c63), tag `v1.2.2-beta8`, GitHub
   pre-release with notes from `RELEASE_NOTES-BETA.md`; stable v1.2.1 remains `releases/latest`.
   README beta row/features/voices/credits updated; BUILDING assets/layout updated.
+
+### v1.2.2-beta8 published (2026-12-28)
+- Commit `1d5c30e` ("release: NightForge FAST v1.2.2-beta8 ...") on master; annotated tag `v1.2.2-beta8` pushed.
+- Beta APK: `NightForge-FAST-v1.2.2-beta8.apk` in repo root & release asset — 59,740,331 B,
+  sha256 `4c2c61966d32ba3b5bddba811a201e2bce4bda8e42a86f20cfe3e7c83e146c63` (matches API digest and
+  the installed tablet build, versionCode 12 / versionName 1.2.2-beta8).
+- GitHub pre-release "NightForge FAST v1.2.2-beta8 (test build)" (release id 501914869,
+  `prerelease=true`, `make_latest=false`): https://github.com/kingfish600/Audiobook-NightForge-FAST/releases/tag/v1.2.2-beta8
+  — asset download URL HTTP 200, 59,740,331 bytes. Stable **v1.2.1** remains `releases/latest` and untouched.
+- Issues closed with fix summaries + beta links: **#1** (already fixed earlier; closed as completed),
+  **#2** (Mesmer benchmark + `heart_fast`), **#3** (notification controls), **#4** (default voice),
+  **#5** (Listen box & 3 options).
+- Tablet (002723161013352): beta package updated to 1.2.2-beta8; stable package untouched; test book
+  `nf-test-book`, pushed TXT and its rendered audio removed; library left with `smoke-book` on
+  `af_heart`, default language English, app on the book page.
+- Not verified on a phone (not connected); no stable build/release made; re-verify STT on the
+  Monster0kDroid side remains separate from this repo.
